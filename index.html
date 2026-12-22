@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>رايات الفجر</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>:root {
     --rf-ink: #f3e9d7;
     --rf-ink-dim: #b9a98f;
@@ -451,5 +454,6 @@ body {
                 <button type="button" class="rf-btn rf-btn-gold" id="rf-start">\u0627\u0628\u062F\u0623 \u0627\u0644\u0644\u0639\u0628</button>
             </div>`);let h=n.sheetBody.querySelector("#rf-start");h&&(h.onclick=()=>n.closeSheet())}let y=performance.now(),M=0,w=0,v=0,$=h=>{let f=Math.min(2,(h-y)/1e3);if(y=h,v+=f,M+=f,w+=f,we(t,Date.now(),f),n.tab==="city"){let b=s.getBoundingClientRect();Ce(n.ctx,{w:b.width,h:b.height,t:v,sel:n.sel,hover:null},t.b)}w>.5&&(w=0,n.renderTop(),n.renderQueues()),M>1&&(M=0,n.refreshSheet(),A(t),n.tab==="map"&&ke(n,a),n.tab==="army"&&ee(n,r)),t.log[0]&&t.log[0].t!==l&&(l=t.log[0].t,n.toast(t.log[0].text,t.log[0].tone||"info")),requestAnimationFrame($)};requestAnimationFrame($),n.renderTop(),n.renderQueues(),window.raiat={state:t,ui:n,game:x},window.addEventListener("beforeunload",()=>A(t))}var We=document.getElementById("root");We&&je(We);})();
 </script>
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 </body>
 </html>
