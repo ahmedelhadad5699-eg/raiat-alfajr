@@ -1020,7 +1020,8 @@ function seasonOf(s) {
     se.settled = true;
     if (se.points > 0 && se.holder) { se.won = se.holder; se.claim = true; se.seasons += 1; }
   }
-  return { stage, endsAt, left: Math.max(0, endsAt - now), points: se.points, holder: se.holder, won: se.won, claim: se.claim, seasons: se.seasons, coolLeft: stage === 'cooldown' ? Math.max(0, se.start + cycle - now) : 0 };
+  const stageEnd = stage === 'open' ? se.start + SEASON_MS * 0.25 : stage === 'battle' ? se.start + SEASON_MS * 0.8 : stage === 'settle' ? endsAt : se.start + cycle;
+  return { stage, endsAt, stageLeft: Math.max(0, stageEnd - now), left: Math.max(0, endsAt - now), points: se.points, holder: se.holder, won: se.won, claim: se.claim, seasons: se.seasons, coolLeft: stage === 'cooldown' ? Math.max(0, se.start + cycle - now) : 0 };
 }
 function claimSeason(s) {
   const se = seasonOf(s), k = kstate(s);
@@ -1736,7 +1737,7 @@ function worldSheet(kind, p, st, chk, extra) {
   const gTot = Object.keys(garrison(st, p.id)).reduce((a, k) => a + (garrison(st, p.id)[k] || 0), 0);
   const se = kind === 'palace' && st ? seasonOf(st) : null;
   const rows = kind === 'palace'
-    ? [['المرحلة', se ? (STAGE_NAME[se.stage] || se.stage) + (se.stage === 'cooldown' ? ' · يتبقى ' + fmtTime(se.coolLeft) : ' · يتبقى ' + fmtTime(se.left)) : '—'],
+    ? [['المرحلة', se ? (STAGE_NAME[se.stage] || se.stage) + ' · يتبقى ' + fmtTime(se.stageLeft) : '—'],
        ['نقاطك هذا الموسم', se ? fmt(se.points) : '0'],
        ['المطلوب', fmt(worldOf(st).palace.req)],
        ['المالك', (se && se.holder) ? se.holder : 'لا أحد']]
