@@ -125,13 +125,20 @@ background:linear-gradient(180deg,rgba(22,30,40,.42),rgba(22,30,40,0) 18%,rgba(2
 .cbadge{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:calc(8 * var(--u));
 background:#192B3B;box-shadow:0 0 0 calc(3 * var(--u)) #2A1B0C,0 0 0 calc(6 * var(--u)) #D5A64B,0 0 0 calc(7.5 * var(--u)) rgba(36,34,31,.9)}
 .cbadge svg{width:100%;height:100%}
-.wmk{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:calc(4 * var(--u));
+.wmk{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:calc(4 * var(--u));
 background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
 .wmkd{display:block;width:calc(26 * var(--u));height:calc(26 * var(--u));border-radius:50%;
 background:radial-gradient(circle at 34% 30%,#FFF2C8,#D5A64B 58%,#7A4E17);
 box-shadow:0 0 0 calc(3 * var(--u)) rgba(36,24,10,.85),0 0 calc(14 * var(--u)) rgba(255,214,120,.55)}
 .wmk.cap .wmkd{background:radial-gradient(circle at 34% 30%,#D8FBFA,#2FA9A4 58%,#0B5350)}
-.wmk.palace .wmkd{width:calc(34 * var(--u));height:calc(34 * var(--u));background:radial-gradient(circle at 34% 30%,#FFE7E0,#C0392B 58%,#5E1A12)}
+.wmk.palace .wmkd{width:calc(58 * var(--u));height:calc(58 * var(--u));
+background:radial-gradient(circle at 34% 28%,#FFF3DE,#C0392B 52%,#4A1109);
+box-shadow:0 0 0 calc(4 * var(--u)) rgba(36,24,10,.9),0 0 calc(26 * var(--u)) rgba(255,150,110,.75),inset 0 0 calc(10 * var(--u)) rgba(255,220,180,.5)}
+.wmk.palace .wmkd:after{content:'';position:absolute;inset:calc(14 * var(--u));border-radius:50%;
+box-shadow:0 0 0 calc(2 * var(--u)) rgba(255,226,150,.85)}
+.wmk.palace .wmkl{margin-top:calc(14 * var(--u));font-size:calc(24 * var(--u));color:#FFE7C4;
+padding:calc(5 * var(--u)) calc(12 * var(--u));border-radius:calc(10 * var(--u));
+background:rgba(24,12,8,.72);box-shadow:0 0 0 calc(1.5 * var(--u)) rgba(214,178,94,.5)}
 .wmkl{font-size:calc(22 * var(--u));font-weight:600;color:#F6E7C8;white-space:nowrap;
 text-shadow:0 calc(1.5 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.8)}
 </style>
@@ -185,16 +192,15 @@ savedAt: 0,
 const CAP = lv => 8000 + lv * 4000;
 const WORLD = {
 cities: [
-{ id: 'c1', name: 'مدينة الرمل',   x: 24, y: 62, lv: 3, lord: 'اللورد سيف',   power: 1900, tax: 70 },
-{ id: 'c2', name: 'مدينة النخيل', x: 66, y: 68, lv: 4, lord: 'اللورد مازن',  power: 2600, tax: 90 },
-{ id: 'c3', name: 'مدينة الحجر',   x: 22, y: 82, lv: 2, lord: 'اللورد راشد',  power: 1400, tax: 55 },
-{ id: 'c4', name: 'مدينة البوادي', x: 66, y: 36, lv: 5, lord: 'اللورد كنان',  power: 3400, tax: 110 },
+{ id: 'c1', name: 'مدينة الرمل',   x: 30.3, y: 55.6, lv: 3, lord: 'اللورد سيف',   power: 1900, tax: 70 },
+{ id: 'c2', name: 'قرية النخيل',   x: 78.0, y: 41.0, lv: 4, lord: 'اللورد مازن',  power: 2600, tax: 90 },
+{ id: 'c3', name: 'مخيم البوادي', x: 59.5, y: 33.2, lv: 2, lord: 'اللورد راشد',  power: 1400, tax: 55 },
+{ id: 'c4', name: 'برج الساحل',   x: 84.5, y: 77.2, lv: 5, lord: 'اللورد كنان',  power: 3400, tax: 110 },
 ],
 capitals: [
-{ id: 'k1', name: 'عاصمة الشمال', x: 30, y: 26, lv: 7, power: 5600, req: 4200 },
-{ id: 'k2', name: 'عاصمة الجنوب', x: 63, y: 88, lv: 7, power: 5600, req: 4200 },
+{ id: 'k1', name: 'عاصمة الشمال', x: 68.0, y: 52.0, lv: 7, power: 5600, req: 4200 },
 ],
-palace: { id: 'palace', name: 'قصر المملكة', x: 55, y: 30, power: 9000, req: 8000 },
+palace: { id: 'palace', name: 'قصر المملكة', x: 50.0, y: 50.0, power: 9000, req: 8000 },
 };
 const palaceInfo = () => WORLD.palace;
 const findPlace = id =>
@@ -828,21 +834,27 @@ ${queueStrip(st)}
 </div></div>
 ${navBar('city')}`;
 }
+const PLATES = [
+{ x: 14.9, y: 49.2, w: 10.9, h: 1.5, fs: 26, t: 'منجم الذهب' },
+{ x: 26.5, y: 58.0, w: 10.8, h: 1.5, fs: 26, t: 'مدينة الرمل' },
+{ x: 30.7, y: 42.6, w: 14.8, h: 2.0, fs: 30, t: 'مدينتي' },
+{ x: 60.6, y: 35.9, w: 10.9, h: 1.5, fs: 26, t: 'مخيم البوادي' },
+{ x: 76.0, y: 43.7, w: 9.9,  h: 1.5, fs: 26, t: 'قرية النخيل' },
+{ x: 62.4, y: 55.7, w: 13.4, h: 1.9, fs: 28, t: 'عاصمة الشمال' },
+{ x: 81.0, y: 79.5, w: 11.3, h: 1.5, fs: 26, t: 'برج الساحل' },
+];
 function mapScreen() {
 return `
 <div id="map-view" class="abs" style="left:0;top:${u(228)};width:100vw;height:calc(100vh - ${u(228)});overflow:hidden;touch-action:none">
 <div id="map-layer" style="position:absolute;left:0;top:0;width:100%;transform-origin:0 0;will-change:transform">
 <div style="position:relative;width:100%;padding-top:177.6%">
 <div class="mapart abs" style="left:0;top:0;width:100%;height:100%"></div>
-<div class="abs" style="left:43.91%;width:15.9%;top:42.64%;height:2.09%;display:flex;align-items:center;justify-content:center">
-<span class="maplbl" style="font-size:calc(32 * var(--u))">مدينتي</span>
-</div>
-<div class="abs" style="left:77.90%;width:11.16%;top:11.78%;height:1.20%;display:flex;align-items:center;justify-content:center">
-<span class="maplbl" style="font-size:calc(26 * var(--u))">التخوم</span>
-</div>
-${[...WORLD.cities.map(c => ({ ...c, k: 'city' })), ...WORLD.capitals.map(c => ({ ...c, k: 'cap' })), { ...WORLD.palace, k: 'palace' }]
-.map(p => `<button class="wmk ${p.k}" style="left:${p.x}%;top:${p.y}%" data-world="${p.k}:${p.id}">
-<i class="wmkd"></i><b class="wmkl">${p.name}</b></button>`).join('')}
+${PLATES.map(p => `<div class="abs" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;display:flex;align-items:center;justify-content:center">
+<span class="maplbl" style="font-size:calc(${p.fs} * var(--u))">${p.t}</span></div>`).join('')}
+${WORLD.cities.map(c => `<button class="wmk city" style="left:${c.x}%;top:${c.y}%" data-world="city:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
+${WORLD.capitals.map(c => `<button class="wmk cap" style="left:${c.x}%;top:${c.y}%" data-world="cap:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
+<button class="wmk palace" style="left:${WORLD.palace.x}%;top:${WORLD.palace.y}%" data-world="palace:palace" aria-label="قصر المملكة">
+<i class="wmkd"></i><b class="wmkl">قصر المملكة</b></button>
 </div>
 </div>
 </div>
