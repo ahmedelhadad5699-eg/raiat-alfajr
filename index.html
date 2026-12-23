@@ -370,6 +370,7 @@ if (k === 'trade') continue;
 out[k] += RATE[k].per * (s.lv[RATE[k].from] || 0) * ecoMult(s, k);
 }
 out.gold += RATE.trade.per * (s.lv.market || 0) * ecoMult(s, 'gold');
+out.gold += cityTax(s);
 return out;
 }
 function gateOf(s, id) {
@@ -562,7 +563,11 @@ form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
 };
 mail(s).unshift(report);
 if (b.win) {
-if (m.target.kind === 'city') { own(s)[m.target.id] = 'player'; setGarrison(s, m.target.id, b.survivors); }
+if (m.target.kind === 'city') {
+own(s)[m.target.id] = 'player';
+setGarrison(s, m.target.id, b.survivors);
+startHold(s, m.target.id, findPlace(s, m.target.id) ? findPlace(s, m.target.id).power : 1500);
+}
 else setGarrison(s, m.target.id, {});
 out.push({ type: 'victory', march: m, report });
 } else {
@@ -752,6 +757,58 @@ pay(s.res, FOUND_COST);
 kstate(s).alliance = { name: nm, tag: tg, leader: 'أنت', members: 1, founded: Date.now() };
 return { ok: true, alliance: kstate(s).alliance };
 }
+const HOLD_MS = 10 * 60 * 1000;
+const COUNTER_DELAY = 45 * 1000;
+function holdsOf(s) { const k = kstate(s); return k.hold || (k.hold = {}); }
+function counterOf(s) { const k = kstate(s); return k.counter || (k.counter = []); }
+function isHeld(s, id) { return own(s)[id] === 'player' && !holdsOf(s)[id]; }
+function holdLeft(s, id) { const t = holdsOf(s)[id]; return t ? Math.max(0, t - Date.now()) : 0; }
+function cityTax(s) {
+let n = 0;
+for (const c of worldOf(s).cities) if (isHeld(s, c.id)) n += Math.round((c.tax || 0) * 0.4);
+return n;
+}
+function startHold(s, id, pwr) {
+holdsOf(s)[id] = Date.now() + HOLD_MS;
+counterOf(s).push({ id, at: Date.now() + HOLD_MS + COUNTER_DELAY, power: Math.round((pwr || 1500) * 0.9) });
+return holdsOf(s)[id];
+}
+const rid = () => 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99);
+function resolveTerritory(s) {
+const out = [], now = Date.now(), h = holdsOf(s);
+for (const id of Object.keys(h)) {
+if (h[id] > now) continue;
+delete h[id];
+const p = findPlace(s, id);
+mail(s).unshift({ id: rid(), ts: now, kind: 'hold', place: p ? p.name : id, placeId: id, win: true, read: false });
+out.push({ type: 'held', id, name: p ? p.name : id });
+}
+const keep = [];
+for (const c of counterOf(s)) {
+if (c.at > now) { keep.push(c); continue; }
+const p = findPlace(s, c.id);
+if (!p || own(s)[c.id] !== 'player') continue;
+const mine = garrison(s, c.id);
+const units = Math.max(10, Math.round((c.power || 1400) / 26));
+const foe = { foot: Math.round(units * .5), archer: Math.round(units * .25), horse: Math.round(units * .2), chariot: Math.round(units * .05) };
+const b = resolveBattle(foe, mine, 3, k => 1, s, null);
+if (b.win) {
+delete own(s)[c.id];
+setGarrison(s, c.id, b.survivors);
+mail(s).unshift({ id: rid(), ts: now, kind: 'counter', place: p.name, placeId: c.id, win: false,
+sent: foe, enemy: mine, lost: b.lostA, enemyLost: b.lostD, a0: b.a0, d0: b.d0, rounds: b.rounds.length, read: false });
+out.push({ type: 'lost', id: c.id, name: p.name });
+} else {
+setGarrison(s, c.id, b.left);
+mail(s).unshift({ id: rid(), ts: now, kind: 'counter', place: p.name, placeId: c.id, win: true,
+sent: foe, enemy: mine, lost: b.lostA, enemyLost: b.lostD, a0: b.a0, d0: b.d0, rounds: b.rounds.length, read: false });
+out.push({ type: 'defended', id: c.id, name: p.name });
+}
+}
+kstate(s).counter = keep;
+if (mail(s).length > 60) kstate(s).mail = mail(s).slice(0, 60);
+return out;
+}
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].KINGDOMS=KINGDOMS;
@@ -785,6 +842,8 @@ __reg['sim'].rowShare=rowShare;
 __reg['sim'].RALLY_WINDOW=RALLY_WINDOW;
 __reg['sim'].FOUND_COST=FOUND_COST;
 __reg['sim'].HOUSE_NAMES=HOUSE_NAMES;
+__reg['sim'].HOLD_MS=HOLD_MS;
+__reg['sim'].COUNTER_DELAY=COUNTER_DELAY;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -843,6 +902,13 @@ __reg['sim'].rallyIn=rallyIn;
 __reg['sim'].startRally=startRally;
 __reg['sim'].resolveRallies=resolveRallies;
 __reg['sim'].foundAlliance=foundAlliance;
+__reg['sim'].holdsOf=holdsOf;
+__reg['sim'].counterOf=counterOf;
+__reg['sim'].isHeld=isHeld;
+__reg['sim'].holdLeft=holdLeft;
+__reg['sim'].cityTax=cityTax;
+__reg['sim'].startHold=startHold;
+__reg['sim'].resolveTerritory=resolveTerritory;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -1100,7 +1166,7 @@ __reg['art'].openings=openings;
 })();
 __reg['ui']={};
 (()=>{const exports=__reg['ui'];
-const {worldOf, castleOf, own, mail, RESEARCH, resLevel, resCost, resTime, canResearch, resBusy, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds} = __reg['sim'];
+const {worldOf, castleOf, own, mail, RESEARCH, resLevel, resCost, resTime, canResearch, resBusy, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds, holdLeft, fmtTime} = __reg['sim'];
 const u = n => `calc(${n} * var(--u))`;
 const R = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)}`;
 const RB = (x, w, h, b) => `left:${u(x)};bottom:${u(b)};width:${u(w)};height:${u(h)}`;
@@ -1348,12 +1414,13 @@ const rows = kind === 'palace'
 ? [['الحالة', p.holder ? 'تحت سيطرة ' + p.holder : 'مفتوح للتنافس'], ['نقطة التحالف', fmt(p.points || 0)], ['المطلوب', fmt(worldOf(st).palace.req)], ['الموسم', 'ينتهي خلال ' + (p.weekEnds ? Math.max(0, Math.ceil((p.weekEnds - Date.now()) / 864e5)) : 7) + ' يوم']]
 : kind === 'cap'
 ? [['المستوى', p.lv], ['حامية العاصمة', fmt(gTot)], ['قوة التحالف المطلوبة', fmt(p.req)], ['المالك', p.owner || 'لا أحد']]
-: [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(gTot)], ['الجزية', '+' + p.tax + ' ذهب/ساعة']];
+: [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(gTot)],
+holdLeft(st, p.id) ? ['التثبيت', 'يتبقى ' + fmtTime(holdLeft(st, p.id))] : ['الجزية', mine ? '+' + Math.round(p.tax * 0.4) + ' ذهب/يوم' : '—']];
 return `
 <div class="row" style="gap:${u(14)};align-items:flex-start">
 <div style="flex:1 1 auto;min-width:0">
 <b class="t2" style="display:block">${head}</b>
-<span class="t7" style="display:block;margin-top:${u(4)}">${KIND[kind]}${kind === 'city' && mine ? ' · تحت يدك' : ''}</span>
+<span class="t7" style="display:block;margin-top:${u(4)}">${KIND[kind]}${kind === 'city' && mine ? (holdLeft(st, p.id) ? ' · قيد التثبيت' : ' · تحت يدك') : ''}</span>
 </div>
 <button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
 <svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
@@ -1432,7 +1499,24 @@ const TNAME = k => (TROOP[k] ? TROOP[k].name : k);
 const listT = t => { const a = Object.keys(t || {}).filter(k => t[k] > 0).map(k => TNAME(k) + ' ' + t[k]); return a.length ? a.join(' · ') : '—'; };
 function mailScreen(st) {
 const m = mail(st);
-const card = r => `
+const when = r => new Date(r.ts).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+const simple = (title, tone, body) => `
+<div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
+<b class="t4" style="display:block;text-align:start">${title}</b>
+<div class="t7" style="margin-top:${u(8)};line-height:1.5;opacity:.9">${body}</div>
+</div></div>`;
+const card = r => r.kind === 'hold'
+? simple('ثُبّتت ' + r.place, 'ok', 'المدينة بقت تحت يدك وبتدفع جزيتها كل يوم.') + ''
+: r.kind === 'counter'
+? `<div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
+<div class="row" style="gap:${u(10)};justify-content:space-between;align-items:center">
+<b class="t4" style="text-align:start">${r.win ? 'صمدت ' : 'فقدت '}${r.place}</b>
+<span class="t7" style="flex:0 0 auto;color:${r.win ? '#7BE3A2' : '#FF9A8A'}">هجوم مضاد</span>
+</div>
+<div class="t7" style="margin-top:${u(8)};line-height:1.5;opacity:.9">قواتهم: ${r.a0} · خسائرهم: ${sumT(r.lost)} · خسائرك: ${sumT(r.enemyLost)} · ${r.rounds} جولات</div>
+<div class="t7" style="margin-top:${u(4)};opacity:.6" dir="ltr">${when(r)}</div>
+</div></div>`
+: `
 <div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
 <div class="row" style="gap:${u(10)};justify-content:space-between;align-items:center">
 <b class="t4" style="text-align:start">${r.win ? 'نصر في ' : 'هزيمة في '}${r.place}</b>
@@ -2197,7 +2281,7 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance} = __reg['sim'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, formScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -2566,6 +2650,12 @@ setInterval(() => {
 const done = tick(st, 1000);
 const fought = resolveMarches(st);
 const rallied = resolveRallies(st);
+const land = resolveTerritory(st);
+if (land.length) {
+save(st); paintRes(); paintBadge();
+land.forEach(e => toast(e.type === 'held' ? 'ثُبّتت ' + e.name : e.type === 'defended' ? 'صمدت ' + e.name + ' ضد الهجوم المضاد' : 'فقدت ' + e.name));
+if ($('#panel').classList.contains('on') && $('#panel').innerHTML.indexOf('البريد') > -1) openPanel('mail');
+}
 if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ? 'نجح الحشد على ' + r.place : 'فشل الحشد على ' + r.place); }); paintBadge(); }
 if (done.length) {
 save(st); paintCity();
