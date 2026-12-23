@@ -309,14 +309,16 @@ ${heading('المتجر', { right: IC.items })}
 ${STORE.map(it => {
 const afford = gold >= it.gold;
 const busy = (it.id === 'boost' && bl > 0);
+const noQueue = it.id === 'speed' && st && !(st.queue || []).length;
+const note = busy ? 'شغال · يتبقى ' + fmtTime(bl) : noQueue ? 'مفيش حاجة قيد البناء' : !afford ? 'الذهب لا يكفي' : null;
 return `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
 <b class="t5">${it.name}</b>
 <span class="t7" style="flex:0 0 auto;color:#E8B34A">${it.gold} ذهب</span>
 </div>
 <span class="t7" style="opacity:.8">${it.desc}</span>
-${busy ? `<span class="t7" style="opacity:.7">شغال · يتبقى ${fmtTime(bl)}</span>`
-: `<button class="${afford ? 'p3' : 'p2'} t6" data-buy="${it.id}" style="width:${u(300)};height:${u(84)};${afford ? '' : 'opacity:.5'}">${afford ? 'اشترِ' : 'الذهب لا يكفي'}</button>`}
+${note ? `<span class="t7" style="opacity:.62">${note}</span>`
+: `<button class="p3 t6" data-buy="${it.id}" style="width:${u(300)};height:${u(84)}">اشترِ</button>`}
 </div></div>`;
 }).join('')}
 <div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(20)}">
@@ -819,7 +821,7 @@ if (!r.ok) return toast(r.why);
 toast('هجوم التحالف بدأ على العاصمة'); return;
 }
 const bz = e.target.closest('[data-buy]');
-if (bz) { const r = buyStore(st, bz.dataset.buy); if (!r.ok) return toast(r.why); save(st); paintRes(); openPanel('store'); snd.build(); toast('اشتريت ' + r.item.name); return; }
+if (bz) { const r = buyStore(st, bz.dataset.buy); if (!r.ok) return; save(st); paintRes(); openPanel('store'); snd.build(); return; }
 const jn = e.target.closest('[data-join]');
 if (jn) { const r = joinEvent(st); if (!r.ok) return toast(r.why); save(st); openPanel('events'); snd.build(); return; }
 const ec = e.target.closest('[data-evclaim]');
