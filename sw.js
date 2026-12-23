@@ -1,5 +1,5 @@
-const CACHE = 'raiat-v6';
-const CORE = ['./', './index.html', './css/art1.css', './css/art2.css', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'raiat-v7';
+const CORE = ['./', './index.html', './css/art1.css', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
