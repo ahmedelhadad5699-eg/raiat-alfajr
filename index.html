@@ -163,7 +163,7 @@ const __reg={};
 __reg['sim']={};
 (()=>{const exports=__reg['sim'];
 const KEY = 'raiat.save';
-const V = 1;
+const V = 2;
 const RATE = {
 food: { per: 42, from: 'grain' },
 wood: { per: 36, from: 'wood' },
@@ -192,11 +192,18 @@ lv: { qasr: 1, stables: 1, grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, ac
 troops: { lancer: 0, archer: 0, guardian: 0, mage: 0, sword: 0, banner: 0 },
 research: {},
 queue: [],
-own: {}, gar: {}, mail: [], items: { teleport: 2 }, marches: [], castle: { x: 47, y: 52 }, palace: { holder: null, points: 0, weekEnds: 0 },
+kingdom: 'k1',
+kingdoms: {},
+items: { teleport: 2 },
 savedAt: 0,
 };
 const CAP = lv => 8000 + lv * 4000;
-const WORLD = {
+const KINGDOMS = [
+{
+id: 'k1',
+name: 'المملكة الأولى',
+art: 'a4',
+world: {
 cities: [
 { id: 'c1', name: 'مدينة الرمل',   x: 30.3, y: 55.6, lv: 3, lord: 'اللورد سيف',   power: 1900, tax: 70 },
 { id: 'c2', name: 'قرية النخيل',   x: 78.0, y: 41.0, lv: 4, lord: 'اللورد مازن',  power: 2600, tax: 90 },
@@ -204,37 +211,52 @@ cities: [
 { id: 'c4', name: 'برج الساحل',   x: 84.5, y: 77.2, lv: 5, lord: 'اللورد كنان',  power: 3400, tax: 110 },
 ],
 capitals: [
-{ id: 'k1', name: 'عاصمة الشمال', x: 68.0, y: 52.0, lv: 7, power: 5600, req: 4200 },
+{ id: 'k1c', name: 'عاصمة الشمال', x: 68.0, y: 52.0, lv: 7, power: 5600, req: 4200 },
 ],
 palace: { id: 'palace', name: 'قصر المملكة', x: 48.0, y: 30.5, power: 9000, req: 8000 },
+},
+},
+];
+const kingdomId = s => (s && s.kingdom) || 'k1';
+const kingdomOf = s => KINGDOMS.find(k => k.id === kingdomId(s)) || KINGDOMS[0];
+const worldOf = s => kingdomOf(s).world;
+function kstate(s) {
+const kid = kingdomId(s);
+const all = s.kingdoms || (s.kingdoms = {});
+return all[kid] || (all[kid] = {
+own: {}, gar: {}, mail: [], marches: [], castle: { x: 47, y: 52 },
+palace: { holder: null, points: 0, weekEnds: Date.now() + 7 * 864e5 },
+alliance: null,
+});
+}
+const palaceInfo = s => worldOf(s).palace;
+const findPlace = (s, id) => {
+const w = worldOf(s);
+return w.cities.find(c => c.id === id) || w.capitals.find(c => c.id === id) || (id === 'palace' ? w.palace : null);
 };
-const palaceInfo = () => WORLD.palace;
-const findPlace = id =>
-WORLD.cities.find(c => c.id === id) || WORLD.capitals.find(c => c.id === id) || (id === 'palace' ? WORLD.palace : null);
-function own(s) { return s.own || (s.own = {}); }
+const castleOf = s => kstate(s).castle || (kstate(s).castle = { x: 47, y: 52 });
+const allianceOf = s => kstate(s).alliance || null;
+function own(s) { return kstate(s).own; }
 function cards(s) { return s.items || (s.items = { teleport: 2 }); }
-function marches(s) { return s.marches || (s.marches = []); }
+function marches(s) { return kstate(s).marches || (kstate(s).marches = []); }
 function canOccupy(s, id) {
-const c = WORLD.cities.find(x => x.id === id); if (!c) return { ok: false, why: 'مدينة غير معروفة' };
+const c = worldOf(s).cities.find(x => x.id === id); if (!c) return { ok: false, why: 'مدينة غير معروفة' };
 if (own(s)[id]) return { ok: false, why: 'المدينة لك بالفعل' };
 if (!totalTroops(s)) return { ok: false, why: 'مفيش قوات في البيت — درّب جيش الأول' };
 return { ok: true, why: '' };
 }
 function canTakeCapital(s, id) {
-const c = WORLD.capitals.find(x => x.id === id); if (!c) return { ok: false, why: 'عاصمة غير معروفة' };
-if (!s.alliance) return { ok: false, why: 'العواصم تحتاج تحالفاً — انضم لتحالف أولاً' };
+const c = worldOf(s).capitals.find(x => x.id === id); if (!c) return { ok: false, why: 'عاصمة غير معروفة' };
+if (!allianceOf(s)) return { ok: false, why: 'العواصم تحتاج تحالفاً — انضم لتحالف أولاً' };
 if (power(s) < c.req) return { ok: false, why: 'قوة التحالف المطلوبة ' + fmt(c.req) };
 return { ok: true, why: '' };
 }
-function palaceState(s) {
-const p = s.palace || (s.palace = { holder: null, points: 0, weekEnds: Date.now() + 7 * 864e5 });
-return p;
-}
+function palaceState(s) { return kstate(s).palace; }
 function palaceContest(s) {
 const p = palaceState(s);
-if (!s.alliance) return { ok: false, why: 'قصر المملكة للتحالفات — انضم لتحالف' };
-if (power(s) < WORLD.palace.req) return { ok: false, why: 'تحتاج ' + fmt(WORLD.palace.req) + ' نقطة تحالف' };
-p.holder = s.alliance; p.points = power(s);
+if (!allianceOf(s)) return { ok: false, why: 'قصر المملكة للتحالفات — انضم لتحالف' };
+if (power(s) < worldOf(s).palace.req) return { ok: false, why: 'تحتاج ' + fmt(worldOf(s).palace.req) + ' نقطة تحالف' };
+p.holder = allianceOf(s); p.points = power(s);
 return { ok: true, why: '' };
 }
 function canTeleport(s) {
@@ -245,10 +267,11 @@ return { ok: true, why: '' };
 function teleportTo(s, x, y) {
 const chk = canTeleport(s);
 if (!chk.ok) return chk;
-const taken = [...WORLD.cities, ...WORLD.capitals, WORLD.palace].some(p => Math.abs(p.x - x) < 5 && Math.abs(p.y - y) < 5);
+const w = worldOf(s);
+const taken = [...w.cities, ...w.capitals, w.palace].some(p => Math.abs(p.x - x) < 5 && Math.abs(p.y - y) < 5);
 if (taken) return { ok: false, why: 'المكان مشغول — اختر مكاناً فاضياً' };
 cards(s).teleport -= 1;
-s.castle = { x, y };
+kstate(s).castle = { x, y };
 return { ok: true, why: '' };
 }
 function buyTeleport(s) {
@@ -257,20 +280,36 @@ s.res.gold -= 250; cards(s).teleport = (cards(s).teleport || 0) + 1;
 return { ok: true, why: '' };
 }
 function newState() {
-return JSON.parse(JSON.stringify(START));
+const s = JSON.parse(JSON.stringify(START));
+s.kingdoms = {};
+kstate(s);                       // seeds the first kingdom's slice
+return s;
 }
 function load() {
 try {
 const raw = localStorage.getItem(KEY);
 if (!raw) return null;
 const s = JSON.parse(raw);
-if (!s || s.v !== V) return null;           // a newer schema starts fresh, an older one is migrated below
+if (!s) return null;
+if (s.v > V) return null;                   // a newer build wrote this save: start fresh, never half-read it
 const base = newState();
 const out = { ...base, ...s };
 out.res = { ...base.res, ...(s.res || {}) };
 out.lv = { ...base.lv, ...(s.lv || {}) };
 out.troops = { ...base.troops, ...(s.troops || {}) };
 out.queue = Array.isArray(s.queue) ? s.queue : [];
+out.kingdom = s.kingdom || 'k1';
+out.kingdoms = s.kingdoms && typeof s.kingdoms === 'object' ? s.kingdoms : {};
+if (!out.kingdoms.k1) {
+out.kingdoms.k1 = {
+own: s.own || {}, gar: s.gar || {}, mail: s.mail || [],
+marches: s.marches || [], castle: s.castle || { x: 47, y: 52 },
+palace: s.palace || { holder: null, points: 0, weekEnds: Date.now() + 7 * 864e5 },
+alliance: s.alliance || null,
+};
+}
+delete out.own; delete out.gar; delete out.mail; delete out.palace; delete out.alliance;
+delete out.marches; delete out.castle;
 return out;
 } catch (e) { return null; }
 }
@@ -387,9 +426,9 @@ s.troops[type] = (s.troops[type] || 0) + n;
 return { ok: true, n, cost };
 }
 function garrison(s, id) {
-const g = s.gar || (s.gar = {});
+const g = kstate(s).gar || (kstate(s).gar = {});
 if (g[id]) return g[id];
-const p = findPlace(id);
+const p = findPlace(s, id);
 if (!p) return {};
 const units = Math.round((p.power || 0) / 26);
 const mix = { sword: .4, archer: .3, guardian: .2, lancer: .1 };
@@ -397,7 +436,7 @@ const out = {};
 for (const k in mix) out[k] = Math.round(units * mix[k]);
 return out;
 }
-function setGarrison(s, id, t) { (s.gar || (s.gar = {}))[id] = t; }
+function setGarrison(s, id, t) { (kstate(s).gar || (kstate(s).gar = {}))[id] = t; }
 const sumT = t => { let n = 0; for (const k in t) n += t[k] || 0; return n; };
 const dominant = t => { let best = null, n = -1; for (const k in t) if ((t[k] || 0) > n) { n = t[k]; best = k; } return best; };
 function strike(t, foe, wallLv, attacking) {
@@ -444,13 +483,13 @@ return { win, broke, rounds, a0, d0, lostA, lostD, survivors: A, left: D, aLeft:
 function marchDist(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)); }
 function marchSeconds(dist) { return Math.max(20, Math.round(20 + dist * 6)); }
 function startMarch(s, target, troops) {
-const p = target.kind === 'palace' ? WORLD.palace : findPlace(target.id);
+const p = target.kind === 'palace' ? worldOf(s).palace : findPlace(s, target.id);
 if (!p) return { ok: false, why: 'هدف غير معروف' };
 const send = {};
 let n = 0;
 for (const k in troops) { const c = Math.max(0, Math.floor(troops[k] || 0)); if (c > 0) { send[k] = Math.min(c, s.troops[k] || 0); n += send[k]; } }
 if (!n) return { ok: false, why: 'اختر قوات للمسير' };
-const dist = marchDist(s.castle || { x: 47, y: 52 }, p);
+const dist = marchDist(castleOf(s), p);
 const secs = marchSeconds(dist);
 for (const k in send) s.troops[k] -= send[k];
 const m = {
@@ -494,20 +533,26 @@ keep.push(m);
 out.push({ type: 'defeat', march: m, report, back: left > 0 });
 }
 }
-s.marches = keep;
-if (mail(s).length > 60) s.mail = mail(s).slice(0, 60);
+kstate(s).marches = keep;
+if (mail(s).length > 60) kstate(s).mail = mail(s).slice(0, 60);
 return out;
 }
-function mail(s) { return s.mail || (s.mail = []); }
+function mail(s) { return kstate(s).mail || (kstate(s).mail = []); }
 function unread(s) { return mail(s).filter(r => !r.read).length; }
 function readMail(s) { mail(s).forEach(r => { r.read = true; }); }
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
-__reg['sim'].WORLD=WORLD;
+__reg['sim'].KINGDOMS=KINGDOMS;
+__reg['sim'].kingdomId=kingdomId;
+__reg['sim'].kingdomOf=kingdomOf;
+__reg['sim'].worldOf=worldOf;
 __reg['sim'].palaceInfo=palaceInfo;
 __reg['sim'].findPlace=findPlace;
+__reg['sim'].castleOf=castleOf;
+__reg['sim'].allianceOf=allianceOf;
 __reg['sim'].TROOP=TROOP;
 __reg['sim'].COUNTER=COUNTER;
+__reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
 __reg['sim'].marches=marches;
@@ -805,7 +850,7 @@ __reg['art'].openings=openings;
 })();
 __reg['ui']={};
 (()=>{const exports=__reg['ui'];
-const {WORLD, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds} = __reg['sim'];
+const {worldOf, castleOf, own, mail, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds} = __reg['sim'];
 const u = n => `calc(${n} * var(--u))`;
 const R = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)}`;
 const RB = (x, w, h, b) => `left:${u(x)};bottom:${u(b)};width:${u(w)};height:${u(h)}`;
@@ -1004,7 +1049,8 @@ const PLATES = [
 { x: 62.4, y: 55.7, w: 13.4, h: 1.9, fs: 24, t: 'عاصمة الشمال' },
 { x: 81.0, y: 79.5, w: 11.3, h: 1.5, fs: 23, t: 'برج الساحل' },
 ];
-function mapScreen() {
+function mapScreen(st) {
+const W = worldOf(st);
 return `
 <div id="map-view" class="abs" style="left:0;top:${u(228)};width:100vw;height:calc(100vh - ${u(228)});overflow:hidden;touch-action:none">
 <div id="map-layer" style="position:absolute;left:0;top:0;width:100%;transform-origin:0 0;will-change:transform">
@@ -1012,10 +1058,10 @@ return `
 <div class="mapart abs" style="left:0;top:0;width:100%;height:100%"></div>
 ${PLATES.map(p => `<div class="abs" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;display:flex;align-items:center;justify-content:center">
 <span class="maplbl" style="font-size:calc(${p.fs} * var(--u))">${p.t}</span></div>`).join('')}
-${WORLD.cities.map(c => `<button class="wmk city" style="left:${c.x}%;top:${c.y}%" data-world="city:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
-${WORLD.capitals.map(c => `<button class="wmk cap" style="left:${c.x}%;top:${c.y}%" data-world="cap:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
+${W.cities.map(c => `<button class="wmk city" style="left:${c.x}%;top:${c.y}%" data-world="city:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
+${W.capitals.map(c => `<button class="wmk cap" style="left:${c.x}%;top:${c.y}%" data-world="cap:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
 <div id="marchl" class="abs" style="left:0;top:0;width:100%;height:100%;pointer-events:none"></div>
-<button class="wpalace" style="left:${WORLD.palace.x}%;top:${WORLD.palace.y}%" data-world="palace:palace" aria-label="قصر المملكة">
+<button class="wpalace" style="left:${W.palace.x}%;top:${W.palace.y}%" data-world="palace:palace" aria-label="قصر المملكة">
 <i class="wmkd"></i>
 <span class="wpart"></span>
 <b class="wmkl">قصر المملكة</b>
@@ -1044,11 +1090,11 @@ ${navBar('map')}`;
 const fmt = n => { n = Math.floor(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : String(n); };
 const KIND = { city: 'مدينة', cap: 'عاصمة', palace: 'قصر المملكة' };
 function worldSheet(kind, p, st, chk, extra) {
-const mine = kind === 'city' && (st.own || {})[p.id];
+const mine = kind === 'city' && own(st)[p.id];
 const head = kind === 'palace' ? 'قصر المملكة' : p.name;
 const gTot = Object.keys(garrison(st, p.id)).reduce((a, k) => a + (garrison(st, p.id)[k] || 0), 0);
 const rows = kind === 'palace'
-? [['الحالة', p.holder ? 'تحت سيطرة ' + p.holder : 'مفتوح للتنافس'], ['نقطة التحالف', fmt(p.points || 0)], ['المطلوب', fmt(WORLD.palace.req)], ['الموسم', 'ينتهي خلال ' + (p.weekEnds ? Math.max(0, Math.ceil((p.weekEnds - Date.now()) / 864e5)) : 7) + ' يوم']]
+? [['الحالة', p.holder ? 'تحت سيطرة ' + p.holder : 'مفتوح للتنافس'], ['نقطة التحالف', fmt(p.points || 0)], ['المطلوب', fmt(worldOf(st).palace.req)], ['الموسم', 'ينتهي خلال ' + (p.weekEnds ? Math.max(0, Math.ceil((p.weekEnds - Date.now()) / 864e5)) : 7) + ' يوم']]
 : kind === 'cap'
 ? [['المستوى', p.lv], ['حامية العاصمة', fmt(gTot)], ['قوة التحالف المطلوبة', fmt(p.req)], ['المالك', p.owner || 'لا أحد']]
 : [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(gTot)], ['الجزية', '+' + p.tax + ' ذهب/ساعة']];
@@ -1095,7 +1141,7 @@ function marchSheet(place, kind, st, pick) {
 const home = st.troops || {};
 const def = garrison(st, place.id);
 const wall = kind === 'city' ? 3 : kind === 'cap' ? 8 : 10;
-const dist = marchDist(st.castle || { x: 47, y: 52 }, place);
+const dist = marchDist(castleOf(st), place);
 const secs = marchSeconds(dist);
 const sent = {}, chosen = {};
 for (const k in TROOP) { chosen[k] = Math.max(0, Math.min(home[k] || 0, pick[k] || 0)); if (chosen[k]) sent[k] = chosen[k]; }
@@ -1134,7 +1180,7 @@ ${empty ? `<div class="p1" style="margin-top:${u(14)}"><div class="in"><div clas
 const TNAME = k => (TROOP[k] ? TROOP[k].name : k);
 const listT = t => { const a = Object.keys(t || {}).filter(k => t[k] > 0).map(k => TNAME(k) + ' ' + t[k]); return a.length ? a.join(' · ') : '—'; };
 function mailScreen(st) {
-const m = st.mail || [];
+const m = mail(st);
 const card = r => `
 <div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
 <div class="row" style="gap:${u(10)};justify-content:space-between;align-items:center">
@@ -1798,7 +1844,7 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -1842,7 +1888,7 @@ el.style.width = pct.toFixed(1) + '%';
 });
 }
 function paintCity() { $('#screen-city').innerHTML = cityScreen(st); paintRes(); }
-function paintMap() { $('#screen-map').innerHTML = mapScreen(); paintRes(); }
+function paintMap() { $('#screen-map').innerHTML = mapScreen(st); paintRes(); }
 function wireMap() {
 const v = $('#map-view'), l = $('#map-layer');
 if (!v || !l) return;
@@ -1963,16 +2009,16 @@ snd.open();
 }
 function openWorld(kind, id) {
 if (marchMode && kind === 'city') { openMarch(kind, id); return; }
-const p = kind === 'palace' ? palaceState(st) : findPlace(id);
+const p = kind === 'palace' ? palaceState(st) : findPlace(st, id);
 if (!p) return toast('مكان غير معروف');
-const src = kind === 'palace' ? palaceInfo() : p;
+const src = kind === 'palace' ? palaceInfo(st) : p;
 const chk = kind === 'city' ? canOccupy(st, id) : kind === 'cap' ? canTakeCapital(st, id) : palaceContest(st);
 $('#sheet-in').innerHTML = worldSheet(kind, { ...src, ...(kind === 'palace' ? p : {}) }, st, chk);
 $('#sheet').classList.add('on');
 snd.open();
 }
 function openMarch(kind, id) {
-const p = findPlace(id); if (!p) return toast('هدف غير معروف');
+const p = findPlace(st, id); if (!p) return toast('هدف غير معروف');
 marchTarget = { kind, id };
 pick = {};
 for (const k in st.troops) pick[k] = 0;
@@ -1980,7 +2026,7 @@ paintMarch();
 $('#sheet').classList.add('on'); snd.open();
 }
 function paintMarch() {
-const p = findPlace(marchTarget.id); if (!p) return;
+const p = findPlace(st, marchTarget.id); if (!p) return;
 $('#sheet-in').innerHTML = marchSheet(p, marchTarget.kind, st, pick);
 }
 function paintBadge() {
@@ -1989,10 +2035,10 @@ document.querySelectorAll('[data-go="mail"] .bdg').forEach(b => { b.textContent 
 }
 function paintMarches() {
 const host = document.getElementById('marchl'); if (!host) return;
-const home = st.castle || { x: 47, y: 52 };
+const home = castleOf(st);
 const now = Date.now();
-host.innerHTML = (st.marches || []).map(m => {
-const p = findPlace(m.target.id); if (!p) return '';
+host.innerHTML = marches(st).map(m => {
+const p = findPlace(st, m.target.id); if (!p) return '';
 const a = m.phase === 'back' ? p : home, b = m.phase === 'back' ? home : p;
 const t = Math.max(0, Math.min(1, (now - (m.arriveAt - m.travel)) / Math.max(1, m.travel)));
 const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
