@@ -808,7 +808,7 @@ token(ctx, p, rim, glyph, count) {
 let [sx, sy] = this.worldToScreen(p.x, p.y);
 if (sx < -40 || sy < -40 || sx > this.w + 40 || sy > this.h + 40) return;
 sx = Math.max(16, Math.min(this.w - 16, sx));
-sy = Math.max(20, Math.min(this.h - 132, sy));
+sy = Math.max(20, Math.min(this.h - 176, sy));
 ctx.save(); ctx.translate(sx, sy);
 ctx.beginPath(); ctx.ellipse(0, 10, 11, 4.4, 0, 0, 7); ctx.fillStyle = 'rgba(8,12,10,.42)'; ctx.fill();
 ctx.beginPath(); ctx.arc(0, 0, 11, 0, 7);
@@ -834,7 +834,7 @@ landmark(ctx, s) {
 let [sx, sy] = this.worldToScreen(s.x, s.y);
 if (sx < -120 || sy < -120 || sx > this.w + 120 || sy > this.h + 120) return;
 sx = Math.max(30, Math.min(this.w - 30, sx));
-sy = Math.max(46, Math.min(this.h - 150, sy));
+sy = Math.max(46, Math.min(this.h - 176, sy));
 const n = s.name || '';
 ctx.save(); ctx.translate(sx, sy);
 ctx.beginPath(); ctx.ellipse(0, 7, 15, 5, 0, 0, 7); ctx.fillStyle = 'rgba(24,26,20,.34)'; ctx.fill();
@@ -923,11 +923,12 @@ const [sx, sy] = this.worldToScreen(s.x, s.y);
 if (sx < -40 || sy < -20 || sx > this.w + 40 || sy > this.h + 40) continue;
 const lw = ctx.measureText(s.name).width + 18;
 const lx = Math.max(lw / 2 + 4, Math.min(this.w - lw / 2 - 4, sx));
+const ly = Math.max(22, Math.min(this.h - 184, sy));
 const w = ctx.measureText(s.name).width + 14;
 ctx.fillStyle = 'rgba(12,14,10,.6)';
-ctx.beginPath(); ctx.roundRect(lx - w / 2, sy + 16, w, 18, 6); ctx.fill();
+ctx.beginPath(); ctx.roundRect(lx - w / 2, ly + 16, w, 18, 6); ctx.fill();
 ctx.strokeStyle = 'rgba(232,196,120,.35)'; ctx.lineWidth = 1; ctx.stroke();
-ctx.fillStyle = '#f4e6c8'; ctx.fillText(s.name, lx, sy + 29);
+ctx.fillStyle = '#f4e6c8'; ctx.fillText(s.name, lx, ly + 29);
 }
 ctx.restore();
 }
@@ -1035,13 +1036,13 @@ ${heading('التحالف', { right: IC.crest })}
 </div>
 </div></div>
 <div class="abs ctr" style="${R(480, 624, 120, 84)}">${IC.star8}</div>
-<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(720)};bottom:${u(196)};display:flex;flex-direction:column;justify-content:space-between">
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(720)};bottom:${u(196)};display:flex;flex-direction:column;gap:${u(10)}">
 ${GROWS.map((r, i) => `
-<div class="p1" style="position:relative;margin-bottom:${u(6)};width:100%;height:${u(122)}"><div class="in">
-<div class="abs" style="inset-inline-end:${u(24)};top:${u(14)};left:${u(260)};height:${u(94)};display:flex;align-items:center">
+<div class="p1" style="position:relative;flex:1;min-height:${u(112)};width:100%"><div class="in">
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(10)};bottom:${u(10)};left:${u(260)};display:flex;align-items:center">
 <b class="t2">${r.n}</b>
 </div>
-<div class="abs" style="left:${u(24)};top:${u(8)};width:${u(196)};height:${u(106)};border:${u(3)} solid var(--gold);background-image:var(--art-${r.k});background-size:cover;background-position:${r.p}"></div>
+<div class="abs" style="left:${u(24)};top:${u(8)};bottom:${u(8)};width:${u(196)};border:${u(3)} solid var(--gold);background-image:var(--art-${r.k});background-size:cover;background-position:${r.p}"></div>
 ${r.b ? `<i class="bdg" style="left:${u(18)};top:${u(4)}">${r.b}</i>` : ''}
 </div></div>`).join('')}
 </div>
