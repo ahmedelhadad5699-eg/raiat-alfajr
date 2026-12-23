@@ -486,19 +486,22 @@ v += (t[k] || 0) * (attacking ? st2.atk : st2.def) * bonus * (mult ? mult(k) : 1
 }
 return Math.round(v * (attacking ? 1 : 1 + 0.04 * (wallLv || 0)));
 }
-function spread(t, n) {
+function spread(t, n, w) {
 const out = {}, keys = Object.keys(t).filter(k => t[k] > 0);
 const total = sumT(t);
 if (!total || n <= 0) return out;
+const wt = k => (w ? w(k) : 1);
+let tw = 0; keys.forEach(k => { tw += t[k] * wt(k); });
+if (!tw) tw = total;
 let left = Math.min(n, total);
 keys.forEach((k, i) => {
-const share = i === keys.length - 1 ? left : Math.min(t[k], Math.round(n * t[k] / total));
+const share = i === keys.length - 1 ? left : Math.min(t[k], Math.round(n * t[k] * wt(k) / tw));
 out[k] = share; left -= share;
 });
 return out;
 }
 const minus = (a, b) => { const o = {}; for (const k in a) o[k] = Math.max(0, (a[k] || 0) - (b[k] || 0)); return o; };
-function resolveBattle(attackers, defenders, wallLv, mult, st) {
+function resolveBattle(attackers, defenders, wallLv, mult, st, wf) {
 let A = { ...attackers }, D = { ...defenders };
 const a0 = sumT(A), d0 = sumT(D);
 const lostA = {}, lostD = {}, rounds = [];
@@ -507,7 +510,7 @@ for (let r = 1; r <= 8; r++) {
 if (!sumT(A) || !sumT(D)) break;
 const sa = strike(A, D, 0, true, mult, st), sd = strike(D, A, wallLv, false);
 const kd = Math.min(sumT(D), Math.round(sa / 24)), ka = Math.min(sumT(A), Math.round(sd / 24));
-const ld = spread(D, kd), la = spread(A, ka);
+const ld = spread(D, kd), la = spread(A, ka, wf);
 for (const k in ld) { lostD[k] = (lostD[k] || 0) + ld[k]; }
 for (const k in la) { lostA[k] = (lostA[k] || 0) + la[k]; }
 D = minus(D, ld); A = minus(A, la);
@@ -548,12 +551,14 @@ continue;
 }
 const def = garrison(s, m.target.id);
 const wallLv = m.target.kind === 'city' ? 3 : m.target.kind === 'cap' ? 8 : 10;
-const b = resolveBattle(m.troops, def, wallLv, k => troopMult(s, k), s);
+const fm = formOf(s);
+const b = resolveBattle(m.troops, def, wallLv, k => troopMult(s, k) * rowAtk(fm, k), s, k => rowShare(fm, k));
 const report = {
 id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99),
 ts: now, kind: 'battle', place: m.target.name, placeId: m.target.id, targetKind: m.target.kind,
 sent: m.troops, lost: b.lostA, enemy: def, enemyLost: b.lostD,
 a0: b.a0, d0: b.d0, rounds: b.rounds.length, win: b.win, read: false,
+form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
 };
 mail(s).unshift(report);
 if (b.win) {
@@ -639,6 +644,47 @@ if (type === 'horse' || type === 'chariot') return 1 + 0.05 * resLevel(s, 'horse
 if (type === 'foot') return 1 + 0.05 * resLevel(s, 'shield');
 return 1;
 }
+const ROWS = {
+front:   { name: 'الأول',   atk: 1.14, share: 2.0 },
+mid:     { name: 'الأوسط',  atk: 1.00, share: 1.2 },
+back:    { name: 'الخلفي',  atk: 0.94, share: 0.6 },
+support: { name: 'الداعم',  atk: 0.84, share: 0.4 },
+};
+const ROW_ORDER = ['front', 'mid', 'back', 'support'];
+const FORMS = {
+assault: { name: 'هجوم اللاعب', rows: { chariot: 'front', horse: 'front', foot: 'mid', archer: 'back' } },
+castle:  { name: 'دفاع القلعة',  rows: { foot: 'front', archer: 'mid', chariot: 'back', horse: 'support' } },
+gather:  { name: 'جمع الموارد',  rows: { foot: 'front', chariot: 'mid', horse: 'back', archer: 'support' } },
+pve:     { name: 'قتال الوحوش',  rows: { horse: 'front', chariot: 'mid', foot: 'back', archer: 'support' } },
+siege:   { name: 'الحصار',       rows: { chariot: 'front', foot: 'mid', archer: 'back', horse: 'support' } },
+custom:  { name: 'مخصص',         rows: { foot: 'front', horse: 'mid', archer: 'back', chariot: 'support' } },
+};
+function formOf(s) {
+const f = (s && s.form) || {};
+const base = FORMS[f.preset] || FORMS.assault;
+return { preset: FORMS[f.preset] ? f.preset : 'assault', rows: { ...base.rows, ...(f.rows || {}) } };
+}
+const rowAtk = (fm, line) => (ROWS[fm.rows[line]] || ROWS.mid).atk;
+const rowShare = (fm, line) => (ROWS[fm.rows[line]] || ROWS.mid).share;
+function setForm(s, preset) {
+if (!FORMS[preset]) return { ok: false, why: 'تشكيل غير معروف' };
+s.form = { preset, rows: { ...FORMS[preset].rows } };
+return { ok: true, preset };
+}
+function setRow(s, line, row) {
+if (!ROWS[row] || !TROOP[line]) return { ok: false, why: 'خانة غير معروفة' };
+const fm = formOf(s);
+fm.rows[line] = row;
+const same = Object.keys(FORMS).find(k => k !== 'custom' && Object.keys(fm.rows).every(l => fm.rows[l] === FORMS[k].rows[l]));
+s.form = { preset: same || 'custom', rows: fm.rows };
+return { ok: true, preset: s.form.preset };
+}
+function formFactor(s) {
+const fm = formOf(s), t = (s && s.troops) || {};
+let n = 0, w = 0;
+for (const k in t) { if (!ROWS[fm.rows[k]]) continue; n += (t[k] || 0) * rowAtk(fm, k); w += t[k] || 0; }
+return w ? n / w : 1;
+}
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].KINGDOMS=KINGDOMS;
@@ -664,6 +710,11 @@ __reg['sim'].resBusy=resBusy;
 __reg['sim'].ecoMult=ecoMult;
 __reg['sim'].buildMult=buildMult;
 __reg['sim'].capBonus=capBonus;
+__reg['sim'].ROWS=ROWS;
+__reg['sim'].ROW_ORDER=ROW_ORDER;
+__reg['sim'].FORMS=FORMS;
+__reg['sim'].rowAtk=rowAtk;
+__reg['sim'].rowShare=rowShare;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -713,6 +764,10 @@ __reg['sim'].canResearch=canResearch;
 __reg['sim'].startResearch=startResearch;
 __reg['sim'].finishResearch=finishResearch;
 __reg['sim'].troopMult=troopMult;
+__reg['sim'].formOf=formOf;
+__reg['sim'].setForm=setForm;
+__reg['sim'].setRow=setRow;
+__reg['sim'].formFactor=formFactor;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -1804,7 +1859,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -1870,9 +1925,46 @@ ${CHAMPS.map((x, i) => `<button class="p5" style="width:${u(132)};height:${u(132
 <div class="p2 abs" style="left:${u(24)};top:${u(300)};width:${u(984)};height:${u(72)}">
 <div class="row" style="height:100%;padding:0 ${u(18)}"><span class="t3">الوحدة: ${tp.name} · هجوم ${tp.atk} · دفاع ${tp.def}</span></div>
 </div>
-<button class="p3 abs t5" style="left:${u(24)};top:${u(384)};width:${u(480)};height:${u(144)}" data-act="train">تدريب</button>
-<button class="p4 abs t5" style="left:${u(528)};top:${u(384)};width:${u(480)};height:${u(144)}" data-act="march">تجهيز مسير</button>
+<button class="p3 abs t5" style="left:${u(24)};top:${u(384)};width:${u(312)};height:${u(144)}" data-act="train">تدريب</button>
+<button class="p4 abs t5" style="left:${u(360)};top:${u(384)};width:${u(312)};height:${u(144)}" data-act="march">تجهيز مسير</button>
+<button class="p2 abs t5" style="left:${u(696)};top:${u(384)};width:${u(312)};height:${u(144)}" data-act="form">التشكيل</button>
 </div></div>`;
+}
+function formScreen(st = null) {
+const fm = formOf(st);
+const troops = (st && st.troops) || {};
+const fac = st ? formFactor(st) : 1;
+const chip = (k, i) => {
+const on = fm.preset === k;
+const x = 24 + (i % 3) * 348, y = 304 + Math.floor(i / 3) * 124;
+return `<button class="p2 abs t6" data-form="${k}" style="${R(x, y, 336, 112)};${on ? 'box-shadow:0 0 0 ' + u(4) + ' #E0BA6E, 0 ' + u(8) + ' ' + u(20) + ' rgba(0,0,0,.55);' : 'opacity:.78'}">${FORMS[k].name}</button>`;
+};
+const lineCard = (line, i) => {
+const t = TROOP[line], have = troops[line] || 0, row = fm.rows[line] || 'mid';
+const y = 684 + i * 200;
+return `<div class="p1 abs" style="${R(24, y, 1032, 176)}"><div class="in">
+<div class="abs" style="left:${u(24)};top:${u(14)};height:${u(56)}"><span class="t6">${t.name}</span></div>
+<div class="abs" style="left:${u(24)};top:${u(76)};height:${u(52)}"><span class="t7">${have} · هجوم ×${rowAtk(fm, line).toFixed(2)}</span></div>
+${ROW_ORDER.map((r, j) => {
+const on = row === r;
+return `<button class="p2 abs t7" data-rowset="${line}:${r}" style="${R(372 + j * 162, 40, 150, 96)};${on ? 'box-shadow:0 0 0 ' + u(4) + ' #7BE3A2;' : 'opacity:.7'}">${ROWS[r].name}</button>`;
+}).join('')}
+</div></div>`;
+};
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1b2430 0%,#221f24 40%,#171412 70%,#0d0b0a 100%)"></div>
+<div class="abs" style="inset:0;background:radial-gradient(58% 30% at 50% 8%,rgba(214,169,90,.2),rgba(214,169,90,0) 70%)"></div>
+${heading('التشكيل', { right: IC.crest })}
+<div class="abs" style="left:${u(24)};top:${u(250)};height:${u(52)}"><span class="t7">التشكيل الجاهز</span></div>
+${Object.keys(FORMS).map(chip).join('')}
+<div class="abs" style="left:${u(24)};top:${u(600)};height:${u(52)}"><span class="t7">الصفوف — اضغط خانة لتنقل النوع بين الصفوف</span></div>
+${['chariot', 'horse', 'archer', 'foot'].map(lineCard).join('')}
+<div class="p1 abs" style="${R(24, 1506, 1032, 220)}"><div class="in">
+<div class="abs" style="left:${u(24)};right:${u(24)};top:${u(12)};height:${u(56)}"><span class="t7">قوة التشكيل</span></div>
+<div class="abs" style="left:${u(24)};top:${u(62)};height:${u(84)}"><b class="t9">×${fac.toFixed(2)}</b></div>
+<div class="abs" style="left:${u(24)};right:${u(24)};top:${u(146)};height:${u(66)}"><span class="t7">الصف الأول يحمل الخسائر · الخلفي والداعم أقل ضرراً</span></div>
+</div></div>
+<div class="abs ctr" style="left:${u(24)};right:${u(24)};top:${u(1760)};height:${u(56)}"><span class="t7">يُحسب التشكيل في كل معركة، ويظهر في تقرير البريد</span></div>`;
 }
 const GROWS = [
 { n: 'مهام المقاطعة', b: 3, k: 'scene', p: '30% 40%' },
@@ -1995,6 +2087,7 @@ build() { this.beep(420, .12, 'square', .04); setTimeout(() => this.beep(640, .1
 }
 __reg['screens'].CHAMPS=CHAMPS;
 __reg['screens'].armyScreen=armyScreen;
+__reg['screens'].formScreen=formScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
 __reg['screens'].Sound=Sound;
@@ -2002,8 +2095,8 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 };
@@ -2113,7 +2206,7 @@ document.head.appendChild(l);
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'alliance' ? allianceScreen() : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'alliance' ? allianceScreen() : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -2320,6 +2413,10 @@ tpMode = false; save(st); paintMap(); go('city'); toast('انتقلت القلع
 }
 const tc = e.target.closest('[data-tpcancel]');
 if (tc) { tpMode = false; paintMap(); return; }
+const fb = e.target.closest('[data-form]');
+if (fb) { const r = setForm(st, fb.dataset.form); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
+const rb = e.target.closest('[data-rowset]');
+if (rb) { const [ln, rw] = rb.dataset.rowset.split(':'); const r = setRow(st, ln, rw); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
 const act = e.target.closest('[data-act]');
 if (act) {
 const a = act.dataset.act;
@@ -2335,6 +2432,7 @@ if (!totalTroops(st)) return toast('مفيش قوات — درّب الأول');
 marchMode = true; closePanel(); go('map');
 toast('اختر مدينة على الخريطة'); return;
 }
+if (a === 'form') { openPanel('form'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
