@@ -101,7 +101,8 @@ border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:60;p
 .mapart{background-image:var(--art-map);background-size:100% 100%;background-repeat:no-repeat}
 .maplbl{font-weight:600;line-height:1;color:#F6E7C8;white-space:nowrap;letter-spacing:0;
 text-shadow:0 calc(1.5 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.7),0 0 calc(6 * var(--u)) rgba(0,0,0,.35)}
-.cground{position:absolute;left:0;top:0;width:100vw;height:100vh;pointer-events:none}
+.cityplate{background-image:var(--art-ground);background-size:100% 100%;background-repeat:no-repeat;pointer-events:none;
+filter:drop-shadow(0 calc(-6 * var(--u)) calc(18 * var(--u)) rgba(30,20,8,.35))}
 .plot{pointer-events:none}
 .plotart{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat;
 filter:drop-shadow(calc(5 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgba(44,26,8,.42))}
@@ -117,17 +118,9 @@ box-shadow:0 0 0 calc(3 * var(--u)) #2A1B0C,0 0 0 calc(6 * var(--u)) #D5A64B,
 .cbar{position:absolute;transform:translateX(-50%);border-radius:calc(9 * var(--u));overflow:hidden;
 background:#0B1723;box-shadow:inset 0 0 0 calc(1.5 * var(--u)) rgba(214,178,94,.5)}
 .cbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0F7C78,#19B7B1)}
-.ground{background:
-repeating-linear-gradient(63.43deg, rgba(74,52,26,.11) 0 1.2px, rgba(0,0,0,0) 1.2px 56px),
-repeating-linear-gradient(116.57deg, rgba(74,52,26,.11) 0 1.2px, rgba(0,0,0,0) 1.2px 56px),
-radial-gradient(58% 34% at 50% 26%,rgba(255,240,208,.28),rgba(255,240,208,0) 70%),
-linear-gradient(180deg,#D3B98A,#C6AC7B 42%,#A98D5E 100%);
--webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,1) calc(96 * var(--u)));
-mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,1) calc(96 * var(--u)));
-box-shadow:inset 0 calc(30 * var(--u)) calc(46 * var(--u)) rgba(36,24,10,.42),
-inset 0 calc(-16 * var(--u)) calc(30 * var(--u)) rgba(36,24,10,.3)}
+.ground{background:linear-gradient(180deg,#D9C49A,#CFB88E 40%,#B79E75 100%)}
 .ground:after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;
-background:linear-gradient(180deg,rgba(22,30,40,.5),rgba(22,30,40,.12) 22%,rgba(22,30,40,0) 46%,rgba(22,30,40,.34) 86%,rgba(18,26,34,.72))}
+background:linear-gradient(180deg,rgba(22,30,40,.42),rgba(22,30,40,0) 18%,rgba(22,30,40,0) 88%,rgba(18,26,34,.35))}
 .plotart.wip{opacity:.62;filter:saturate(.55) brightness(.9) drop-shadow(calc(5 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgba(44,26,8,.4))}
 .cbadge{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:calc(8 * var(--u));
 background:#192B3B;box-shadow:0 0 0 calc(3 * var(--u)) #2A1B0C,0 0 0 calc(6 * var(--u)) #D5A64B,0 0 0 calc(7.5 * var(--u)) rgba(36,34,31,.9)}
@@ -168,11 +161,12 @@ wall:       { name: 'السور',        cost: [260, 200, 220, 30],  time: 540, 
 watchtower: { name: 'برج المراقبة', cost: [280, 220, 160, 35],  time: 480, max: 10, desc: 'برج المراقبة. يكشف المسيرات القادمة ويوسّع الرؤية.' },
 alliance:   { name: 'دار التحالف',  cost: [360, 280, 200, 60],  time: 900, max: 10, desc: 'دار التحالف. يفتح مساعدات التحالف والمهام الجماعية.' },
 market:     { name: 'السوق',        cost: [300, 240, 140, 30],  time: 420, max: 10, desc: 'السوق. تجارة المدينة: تزيد إنتاج الذهب وتفتح صفقات البيع والشراء.' },
+stables:    { name: 'الإسطبل',      cost: [280, 220, 140, 30],  time: 480, max: 10, desc: 'الإسطبل. يرفع سعة الجيش وسرعة التدريب.' },
 qasr:       { name: 'القصر',        cost: [520, 420, 380, 90],  time: 1200, max: 10, desc: 'القصر. قلب المدينة. لا يمكن ترقية أي مبنى فوق مستواه.' },
 };
 const START = {
 res: { food: 4800, wood: 3200, stone: 1800, gold: 120 },
-lv: { qasr: 1, grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, academy: 1, warehouse: 1, wall: 1, watchtower: 1, alliance: 1, market: 1 },
+lv: { qasr: 1, stables: 1, grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, academy: 1, warehouse: 1, wall: 1, watchtower: 1, alliance: 1, market: 1 },
 troops: { lancer: 0, archer: 0, guardian: 0, mage: 0, sword: 0, banner: 0 },
 research: {},
 queue: [],
@@ -658,33 +652,34 @@ wood: { x0: 0.145, x1: 0.855, y1: 0.885 },
 stone: { x0: 0.055, x1: 0.945, y1: 0.885 },
 gold: { x0: 0.055, x1: 0.945, y1: 0.885 },
 barracks: { x0: 0, x1: 1, y1: 1 },
-academy: { x0: 0.104, x1: 0.895, y1: 0.885 },
-warehouse: { x0: 0.084, x1: 0.916, y1: 0.885 },
+academy: { x0: 0, x1: 1, y1: 1 },
+warehouse: { x0: 0, x1: 1, y1: 1 },
 wall: { x0: 0.020, x1: 0.980, y1: 0.885 },
-watchtower: { x0: 0.365, x1: 0.635, y1: 0.885 },
+watchtower: { x0: 0, x1: 1, y1: 1 },
 alliance: { x0: 0.094, x1: 0.904, y1: 0.885 },
 market: { x0: 0, x1: 1, y1: 1 },
+stables: { x0: 0, x1: 1, y1: 1 },
 qasr: { x0: 0, x1: 1, y1: 1 },
 };
 const PLOTS = [
-{ id: 'watchtower', x: 350, y: 890,  w: 110 },
-{ id: 'wall',       x: 742, y: 890,  w: 280 },
-{ id: 'academy',    x: 250, y: 1015, w: 262 },
-{ id: 'barracks',   x: 830, y: 1015, w: 262 },
-{ id: 'qasr',       x: 540, y: 1200, w: 470 },
-{ id: 'market',     x: 152, y: 1215, w: 228 },
-{ id: 'warehouse',  x: 928, y: 1215, w: 228 },
-{ id: 'gold',       x: 232, y: 1345, w: 252 },
-{ id: 'stone',      x: 852, y: 1345, w: 252 },
-{ id: 'grain',      x: 420, y: 1418, w: 246 },
-{ id: 'wood',       x: 672, y: 1418, w: 246 },
-{ id: 'alliance',   x: 540, y: 1500, w: 246 },
+{ id: 'qasr',       x: 540, y: 1058, w: 372 },
+{ id: 'academy',    x: 300, y: 1186, w: 198 },
+{ id: 'barracks',   x: 780, y: 1186, w: 198 },
+{ id: 'gold',       x: 322, y: 946,  w: 186 },
+{ id: 'stone',      x: 758, y: 946,  w: 186 },
+{ id: 'grain',      x: 292, y: 1330, w: 182 },
+{ id: 'stables',    x: 540, y: 1336, w: 236 },
+{ id: 'wood',       x: 788, y: 1330, w: 182 },
+{ id: 'market',     x: 398, y: 1500, w: 180 },
+{ id: 'warehouse',  x: 682, y: 1500, w: 180 },
+{ id: 'alliance',   x: 540, y: 1652, w: 188 },
+{ id: 'watchtower', x: 150, y: 1140, w: 122 },
+{ id: 'wall',       x: 936, y: 1338, w: 168 },
 ];
-let GS = 1;   // vertical stretch: the city fills the room above the story plate
-const BASE = 1600;
+const PLATE = { x: 110, y: 590, w: 860, s: 860 / 941 };
 function plotEl(p, st) {
 const b = BB[p.id], visw = b.x1 - b.x0, cw = p.w / visw;
-const gy = 640 + (p.y - 640) * GS;
+const gy = p.y;
 const left = p.x - p.w / 2 - cw * b.x0, top = gy - b.y1 * cw;
 const lv = (st.lv && st.lv[p.id]) || 1;
 const job = (st.queue || []).find(j => j.id === p.id);
@@ -725,90 +720,12 @@ ${wide ? slot(slots[0]) + '<div style="width:1px;height:56%;background:rgba(214,
 </div>
 </div></div>`;
 }
-const BUILDNAME = { qasr: 'القصر', market: 'السوق', grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'محجر الحجر', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
-function palm(x, y, k) {
-const f = (a, b, c) => `<path d="M${x} ${y} q${a * k} ${-18 * k} ${b * k} ${-26 * k} q${c * k} ${14 * k} ${-b * k} ${26 * k} z"/>`;
-return `<g fill="#4E6B32" opacity=".92">
-<rect x="${x - 2.5 * k}" y="${y - 46 * k}" width="${5 * k}" height="${46 * k}" rx="${2 * k}" fill="#6B4A2A"/>
-${f(-30, -34, 30)}${f(30, 34, -30)}${f(-16, -38, 40)}${f(16, 38, -40)}${f(0, 0, 44)}
-</g>`;
-}
-function cityGround(dh) {
-const W = 1080, T = 640, CX = 540, CY = 1210, RX = 520, RY = 380;
-const pt = (deg) => [CX + RX * Math.cos(deg * Math.PI / 180), CY + RY * Math.sin(deg * Math.PI / 180)];
-const merlons = [];
-for (let i = 0; i < 24; i++) {
-const d = 186 + i * (168 / 23);
-const [x, y] = pt(d);
-merlons.push(`<rect x="${(x - 11).toFixed(1)}" y="${(y - 26).toFixed(1)}" width="22" height="30" rx="4" fill="#F2E3BE" stroke="#9C835B" stroke-width="2"/>`);
-}
-const towers = [240, 300, 60, 120].map((d, i) => {
-const [x, y] = pt(d), far = d === 240 || d === 300;
-return `<g>
-<ellipse cx="${x.toFixed(1)}" cy="${(y + 10).toFixed(1)}" rx="44" ry="20" fill="#7A6240" opacity=".35"/>
-<rect x="${(x - 32).toFixed(1)}" y="${(y - 96).toFixed(1)}" width="64" height="96" rx="7" fill="${far ? '#E7D5AE' : '#CDB68C'}" stroke="#8E7349" stroke-width="3"/>
-<rect x="${(x - 38).toFixed(1)}" y="${(y - 112).toFixed(1)}" width="76" height="18" rx="4" fill="#F2E3BE" stroke="#8E7349" stroke-width="3"/>
-${[0, 1, 2].map(k => `<rect x="${(x - 30 + k * 22).toFixed(1)}" y="${(y - 126).toFixed(1)}" width="14" height="16" rx="3" fill="#E7D5AE" stroke="#8E7349" stroke-width="2"/>`).join('')}
-<rect x="${(x - 10).toFixed(1)}" y="${(y - 62).toFixed(1)}" width="20" height="30" rx="10" fill="#6B5233" opacity=".65"/>
-</g>`;
-}).join('');
-const rings = [0, 1, 2, 3, 4, 5].map(i => {
-const k = 1 - i * 0.16;
-return `<ellipse cx="${CX}" cy="${CY}" rx="${(462 * k).toFixed(1)}" ry="${(330 * k).toFixed(1)}" fill="none" stroke="#B7A176" stroke-width="${i ? 2.2 : 3.2}" opacity="${i ? .3 : .55}"/>`;
-}).join('');
-return `<svg class="cground" viewBox="0 0 ${W} ${dh}" preserveAspectRatio="none" aria-hidden="true">
-<defs>
-<linearGradient id="gf" gradientUnits="userSpaceOnUse" x1="0" y1="${T}" x2="0" y2="${T + 190}"><stop offset="0" stop-color="#D9C49A" stop-opacity="0"/><stop offset="1" stop-color="#D9C49A"/></linearGradient>
-<linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="0" y1="${T + 190}" x2="0" y2="2400"><stop offset="0" stop-color="#D6C097"/><stop offset=".45" stop-color="#C9B287"/><stop offset="1" stop-color="#B29A72"/></linearGradient>
-<linearGradient id="pz" gradientUnits="userSpaceOnUse" x1="120" y1="880" x2="900" y2="1560"><stop offset="0" stop-color="#EDE2C6"/><stop offset="1" stop-color="#CDBB96"/></linearGradient>
-<linearGradient id="wl" gradientUnits="userSpaceOnUse" x1="0" y1="830" x2="0" y2="1590"><stop offset="0" stop-color="#F0E0B8"/><stop offset=".55" stop-color="#D3BE94"/><stop offset="1" stop-color="#A88F66"/></linearGradient>
-<linearGradient id="sh" gradientUnits="userSpaceOnUse" x1="0" y1="620" x2="0" y2="760"><stop offset="0" stop-color="#2A2416" stop-opacity=".3"/><stop offset="1" stop-color="#2A2416" stop-opacity="0"/></linearGradient>
-</defs>
-<g transform="translate(0,${(T * (1 - GS)).toFixed(2)}) scale(1,${GS.toFixed(3)})">
-<rect x="0" y="${T}" width="${W}" height="190" fill="url(#gf)"/>
-<rect x="0" y="${T + 188}" width="${W}" height="2600" fill="url(#gr)"/>
-<rect x="0" y="${T - 30}" width="${W}" height="140" fill="url(#sh)"/>
-<g fill="#8C9152" opacity=".24">
-<ellipse cx="90" cy="1520" rx="150" ry="66"/><ellipse cx="990" cy="1560" rx="160" ry="70"/>
-<ellipse cx="70" cy="880" rx="110" ry="52"/><ellipse cx="1010" cy="900" rx="100" ry="48"/>
-<ellipse cx="300" cy="1740" rx="230" ry="76"/><ellipse cx="790" cy="1750" rx="210" ry="72"/>
-</g>
-<!-- shadow the wall throws on the ground outside it -->
-<ellipse cx="${CX}" cy="${CY + 22}" rx="${RX + 26}" ry="${RY + 24}" fill="none" stroke="#6B5433" stroke-width="40" opacity=".22"/>
-<!-- the wall body -->
-<ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="none" stroke="url(#wl)" stroke-width="44"/>
-<ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="none" stroke="#8E7349" stroke-width="3" opacity=".6"/>
-<ellipse cx="${CX}" cy="${CY}" rx="${RX + 22}" ry="${RY + 18}" fill="none" stroke="#F4E6C4" stroke-width="4" opacity=".55"/>
-${merlons}
-${towers}
-<!-- the gate the south road enters through -->
-<g>
-<ellipse cx="540" cy="1600" rx="70" ry="18" fill="#7A6240" opacity=".3"/>
-<path d="M486 1596 L486 1520 Q540 1478 594 1520 L594 1596 Z" fill="#D9C79F" stroke="#8E7349" stroke-width="3"/>
-<path d="M508 1596 L508 1532 Q540 1502 572 1532 L572 1596 Z" fill="#5E4726" opacity=".8"/>
-<rect x="478" y="1500" width="124" height="14" rx="4" fill="#F2E3BE" stroke="#8E7349" stroke-width="3"/>
-</g>
-<!-- roads in from the gates -->
-<g fill="#CBB68C">
-<path d="M516 880 L564 880 L564 1470 L516 1470 Z"/>
-<path d="M60 1196 L1020 1196 L1020 1240 L60 1240 Z"/>
-</g>
-<!-- the courtyard, sized to the ring it holds -->
-<ellipse cx="${CX}" cy="${CY}" rx="470" ry="338" fill="url(#pz)" stroke="#9E8659" stroke-width="7"/>
-<ellipse cx="${CX}" cy="${CY}" rx="452" ry="320" fill="none" stroke="#F4E6C4" stroke-width="3" opacity=".55"/>
-${rings}
-${palm(40, 960, 1.2)}${palm(1040, 960, 1.2)}${palm(40, 1470, 1.2)}${palm(1040, 1470, 1.2)}
-</g>
-</svg>`;
-}
+const BUILDNAME = { qasr: 'القصر', market: 'السوق', stables: 'الإسطبل', grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'محجر الحجر', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
 function cityScreen(st) {
-const dh = Math.max(1920, (window.innerHeight || 844) * 1080 / Math.max(1, window.innerWidth || 390));
-const plateTop = dh - 264 - 156 - 18;
-GS = Math.min(1.5, Math.max(1, (plateTop - 640) / (BASE - 640)));
 return `
 <div class="citybg"></div>
-<div class="ground abs" style="left:0;top:${u(640)};width:100vw;height:calc(100vh - ${u(600)})"></div>
-${cityGround(dh)}
+<div class="ground abs" style="left:0;top:${u(590)};width:100vw;height:calc(100vh - ${u(590)})"></div>
+<div class="cityplate abs" style="left:${u(PLATE.x)};top:${u(PLATE.y)};width:${u(PLATE.w)};height:${u(PLATE.w * 1672 / 941)}"></div>
 ${resourceBar(st)}
 ${SIDE_L.map((b, i) => `<button class="p5 abs" style="${R(24, 264 + i * 156, 144, 144)}" data-act="${b.id}">
 ${b.ic}<span class="lb6">${b.lb}</span></button>`).join('')}
@@ -1586,6 +1503,9 @@ if (name === 'city-art' && !document.getElementById('art5')) {
 const l = document.createElement('link');
 l.id = 'art5'; l.rel = 'stylesheet'; l.href = 'a5.css';
 document.head.appendChild(l);
+const g = document.createElement('link');
+g.id = 'art6'; g.rel = 'stylesheet'; g.href = 'a6.css';
+document.head.appendChild(g);
 }
 if (name === 'army' && !document.getElementById('art3')) {
 const l = document.createElement('link');
