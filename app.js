@@ -2051,23 +2051,25 @@ ${attacks.length ? attacks.map(a => card((a.win ? 'صمدت ' : 'فقدت ') + a
 : card('سجل الهجمات', 'لا هجمات على مدنك حتى الآن')}
 </div>`;
 }
-function questsScreen(st = null) {
+function questsScreen(st = null, justClaimed = null) {
 const list = st ? questState(st) : [];
-const ICONK = { food: 'حبوب', wood: 'خشب', stone: 'حديد', gold: 'ذهب' };
 return `
 <div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
 ${heading('المهام', { right: IC.quest })}
 <div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
 ${list.map(q => `
-<div class="p1" style="position:relative;flex:0 0 auto;min-height:${u(200)};width:100%"><div class="in">
-<div class="abs" style="inset-inline-end:${u(24)};left:${u(24)};top:${u(16)};height:${u(52)}"><b class="t5">${q.name}</b></div>
-<div class="abs" style="inset-inline-end:${u(24)};left:${u(24)};top:${u(72)};height:${u(44)}"><span class="t7">${q.desc}</span></div>
-<div class="p7 abs" style="left:${u(24)};right:${u(24)};top:${u(124)}"><b style="width:${Math.round((q.prog / q.need) * 100)}%"></b><span class="cap">${q.prog}/${q.need}</span></div>
-<div class="abs" style="left:${u(24)};right:${u(24)};bottom:${u(14)};height:${u(56)}">
-${q.claimed ? `<span class="t7" style="opacity:.6">استلمت المكافأة</span>`
-: q.done ? `<button class="p3 t6" data-claim="${q.id}" style="width:${u(300)};height:${u(56)}">استلم ${q.reward[3]} ذهب</button>`
-: `<span class="t7" style="opacity:.7">المكافأة: ${q.reward[0]} حبوب · ${q.reward[1]} خشب · ${q.reward[2]} حديد · ${q.reward[3]} ذهب</span>`}
+<div class="p1" style="position:relative;flex:0 0 auto;width:100%"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
+<b class="t5">${q.name}</b>
+<span class="t7" style="flex:0 0 auto;opacity:.85">${q.have}/${q.need}</span>
 </div>
+<span class="t7" style="opacity:.85">${q.desc}</span>
+<div class="p7"><b style="width:${Math.round((q.prog / q.need) * 100)}%"></b></div>
+<span class="t7" style="opacity:.65">المكافأة: ${q.reward[0]} حبوب · ${q.reward[1]} خشب · ${q.reward[2]} حديد · ${q.reward[3]} ذهب</span>
+${justClaimed === q.id ? `<span class="t7" style="color:#7BE3A2">استلمت المكافأة</span>`
+: q.claimed ? `<span class="t7" style="opacity:.55">استلمت المكافأة</span>`
+: q.done ? `<button class="p3 t6" data-claim="${q.id}" style="width:${u(300)};height:${u(80)}">استلم المكافأة</button>`
+: `<span class="t7" style="opacity:.55">لم تكتمل بعد</span>`}
 </div></div>`).join('')}
 </div>`;
 }
@@ -2233,7 +2235,7 @@ const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power
 const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
-let tpMode = false, tpAt = { x: 50, y: 50 };
+let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null;
 const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : Math.round(n).toString();
 const WORLD = {
 home: { x: 520, y: 470 },
@@ -2340,7 +2342,7 @@ document.head.appendChild(l);
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -2555,8 +2557,8 @@ const cq = e.target.closest('[data-claim]');
 if (cq) {
 const r = claimQuest(st, cq.dataset.claim);
 if (!r.ok) return toast(r.why);
+justClaimed = cq.dataset.claim;
 save(st); paintRes(); openPanel('quests'); snd.build();
-toast('استلمت المكافأة');
 return;
 }
 const fd = e.target.closest('[data-found]');
