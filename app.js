@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -261,6 +261,40 @@ ${busy ? `<span class="t7" style="opacity:.7">قيد الترقية</span>`
 }).join('')}
 </div>`;
 }
+function eventsScreen(st = null) {
+const w = st ? eventWindow(st) : null;
+const e = st ? eventOf(st) : null;
+const tier = st ? eventTier(st) : null;
+const fmtN = n => Math.round(n).toLocaleString('en-US');
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1c2330 0%,#20232a 40%,#141110 100%)"></div>
+<div class="abs" style="inset:0;background:radial-gradient(58% 26% at 50% 6%,rgba(214,169,90,.18),rgba(214,169,90,0) 70%)"></div>
+${heading('الفعاليات', { right: IC.event })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
+<b class="t3">${EVENT_NAME}</b>
+<span class="t7" style="flex:0 0 auto;opacity:.85">${w && w.active ? 'يتبقى ' + fmtTime(w.left) : 'لا فعالية الآن'}</span>
+</div>
+<span class="t7" style="opacity:.8">${w && w.active ? 'اجمع أكبر قدر من الإنتاج داخل مملكتك قبل ما ينتهي الوقت' : 'الفعالية القادمة تبدأ بعد ' + fmtTime(w ? w.left : 0)}</span>
+${w && w.active ? `
+<span class="t7" style="color:#E8B34A">نقاطك: ${fmtN(e.points)}${tier ? ' · وصلت فئة ' + tier.name : ''}</span>
+${!e.joined ? `<button class="p3 t6" data-join="1" style="width:${u(320)};height:${u(88)}">سجّل في السباق</button>`
+: EVENT_TIERS.map(t => {
+const done = e.points >= t.at, got = !!e.claimed[t.id];
+return `<div style="display:flex;align-items:center;gap:${u(12)}">
+<span class="t7" style="flex:1 1 auto;opacity:.85">${t.name} · ${fmtN(t.at)} نقطة</span>
+${got ? `<span class="t7" style="opacity:.55">استلمت</span>`
+: done ? `<button class="p3 t7" data-evclaim="${t.id}" style="flex:0 0 auto;height:${u(72)};padding:0 ${u(18)}">استلم</button>`
+: `<span class="t7" style="opacity:.5">لسه</span>`}
+</div>`;
+}).join('')}` : ''}
+</div></div>
+<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(20)}">
+<span class="t7" style="opacity:.75">الفعالية تدور كل أسبوع: يومان للسباق وخمسة راحة. النقاط من إنتاج مملكتك وقت الفعالية فقط.</span>
+</div></div>
+</div>`;
+}
 const GROWS = [
 { n: 'مهام المقاطعة', b: 3, k: 'scene', p: '30% 40%' },
 { n: 'حرب التحالف', b: 1, k: 'army', p: '48% 16%' },
@@ -414,6 +448,7 @@ __reg['screens'].defenceScreen=defenceScreen;
 __reg['screens'].questsScreen=questsScreen;
 __reg['screens'].heroesScreen=heroesScreen;
 __reg['screens'].castleScreen=castleScreen;
+__reg['screens'].eventsScreen=eventsScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
 __reg['screens'].Sound=Sound;
@@ -421,8 +456,8 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -544,7 +579,7 @@ function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -753,6 +788,10 @@ const r = canTakeCapital(st, cp.dataset.cap);
 if (!r.ok) return toast(r.why);
 toast('هجوم التحالف بدأ على العاصمة'); return;
 }
+const jn = e.target.closest('[data-join]');
+if (jn) { const r = joinEvent(st); if (!r.ok) return toast(r.why); save(st); openPanel('events'); snd.build(); return; }
+const ec = e.target.closest('[data-evclaim]');
+if (ec) { const r = claimEvent(st, ec.dataset.evclaim); if (!r.ok) return toast(r.why); save(st); paintRes(); openPanel('events'); snd.build(); return; }
 const cs = e.target.closest('[data-claimseason]');
 if (cs) {
 const r = claimSeason(st);
@@ -866,6 +905,7 @@ if (a === 'watch') { openPanel('defence'); return; }
 if (a === 'quests') { openPanel('quests'); return; }
 if (a === 'stable') { openPanel('army'); return; }
 if (a === 'castlein') { $('#sheet').classList.remove('on'); openPanel('castle'); return; }
+if (a === 'events') { openPanel('events'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
