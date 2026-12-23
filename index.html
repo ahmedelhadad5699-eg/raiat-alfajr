@@ -98,6 +98,7 @@ border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:60;p
 .panel.on{display:block}
 .scroller{overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .scroller::-webkit-scrollbar{display:none}
+.mapart{background-image:var(--art-map);background-size:100% 100%;background-repeat:no-repeat}
 </style>
 </head>
 <body>
@@ -660,8 +661,13 @@ ${navBar('city')}`;
 }
 function mapScreen() {
 return `
-<canvas id="cv-map" class="abs" style="left:0;top:${u(228)};width:100vw;height:calc(100vh - ${u(228)})"></canvas>
-<div class="mapvig abs" style="left:0;top:${u(228)};width:100vw;height:calc(100vh - ${u(228)})"></div>
+<div id="map-view" class="abs" style="left:0;top:${u(228)};width:100vw;height:calc(100vh - ${u(228)});overflow:hidden;touch-action:none">
+<div id="map-layer" style="position:absolute;left:0;top:0;width:100%;transform-origin:0 0;will-change:transform">
+<div style="position:relative;width:100%;padding-top:177.6%">
+<div class="mapart abs" style="left:0;top:0;width:100%;height:100%"></div>
+</div>
+</div>
+</div>
 ${resourceBar({})}
 <button class="p5 abs" style="${RB(24, 132, 144, 288)}" data-go="city">${IC.map}</button>
 <div class="p1 abs" style="${RB(180, 876, 96, 336)}"><div class="in">
@@ -1354,10 +1360,53 @@ el.style.width = pct.toFixed(1) + '%';
 }
 function paintCity() { $('#screen-city').innerHTML = cityScreen(st); paintRes(); }
 function paintMap() { $('#screen-map').innerHTML = mapScreen(); paintRes(); }
+function wireMap() {
+const v = $('#map-view'), l = $('#map-layer');
+if (!v || !l) return;
+let s = 1.35, x = 0, y = 0, drag = null, d0 = 0, s0 = 1;
+const pts = new Map();
+const W = () => v.clientWidth, H = () => v.clientHeight;
+const LW = () => W() * s, LH = () => l.offsetHeight * s;
+function apply() {
+if (LW() <= W()) x = (W() - LW()) / 2; else x = Math.min(0, Math.max(W() - LW(), x));
+if (LH() <= H()) y = 0; else y = Math.min(0, Math.max(H() - LH(), y));
+l.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + s + ')';
+}
+apply();
+v.addEventListener('pointerdown', e => {
+try { v.setPointerCapture(e.pointerId); } catch (err) {}
+pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+if (pts.size === 1) drag = { x: e.clientX - x, y: e.clientY - y };
+else if (pts.size === 2) { const a = [...pts.values()]; d0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); s0 = s; }
+});
+v.addEventListener('pointermove', e => {
+if (!pts.has(e.pointerId)) return;
+pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+if (pts.size === 1 && drag) { x = e.clientX - drag.x; y = e.clientY - drag.y; apply(); }
+else if (pts.size === 2) {
+const a = [...pts.values()];
+const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+s = Math.max(1, Math.min(2.8, s0 * d / Math.max(1, d0)));
+apply();
+}
+});
+const up = e => { pts.delete(e.pointerId); if (!pts.size) drag = null; };
+v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up); v.addEventListener('pointerleave', up);
+v.addEventListener('wheel', e => {
+e.preventDefault();
+s = Math.max(1, Math.min(2.8, s * (e.deltaY < 0 ? 1.12 : 0.89)));
+apply();
+}, { passive: false });
+}
 function needArt(name) {
 if (!document.getElementById('art2')) {
 const l = document.createElement('link');
 l.id = 'art2'; l.rel = 'stylesheet'; l.href = 'a2.css';
+document.head.appendChild(l);
+}
+if (name === 'map' && !document.getElementById('art4')) {
+const l = document.createElement('link');
+l.id = 'art4'; l.rel = 'stylesheet'; l.href = 'a4.css';
 document.head.appendChild(l);
 }
 if (name === 'army' && !document.getElementById('art3')) {
@@ -1380,10 +1429,7 @@ if (name === 'mail') { closePanel(); toast('لا رسائل جديدة'); return
 closePanel();
 screen = name === 'map' ? 'map' : 'city';
 document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + screen));
-if (screen === 'map') {
-if (!world) { world = new WorldMap($('#cv-map'), st); }
-else { world.resize(); }
-}
+if (screen === 'map') { needArt('map'); wireMap(); }
 snd.tap();
 }
 function openSheet(id) {
