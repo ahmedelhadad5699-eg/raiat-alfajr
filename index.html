@@ -1285,6 +1285,7 @@ const r = RESEARCH[id]; if (!r) return '';
 const lv = resLevel(st, id);
 const cost = resCost(id, lv), ms = resTime(id, lv) * 1000;
 const keys = ['food', 'wood', 'stone', 'gold'];
+const ICONK = { food: 'grain', wood: 'wood', stone: 'stone', gold: 'gold' };
 const busy = resBusy(st);
 return `
 <div class="row" style="gap:${u(14)};align-items:flex-start">
@@ -1299,7 +1300,7 @@ return `
 <p class="t7" style="margin:${u(12)} 0 ${u(12)};line-height:1.45;opacity:.85">${lv >= r.max ? 'وصل لأقصى مستوى.' : 'المستوى القادم: ' + r.desc.replace('لكل مستوى', 'للمستوى القادم')}</p>
 <div class="row" style="gap:${u(12)}">
 ${keys.map((k, i) => `<div class="p2" style="flex:1;height:${u(96)}"><div class="row" style="height:100%;gap:${u(8)};padding:0 ${u(10)}">
-<span class="ico">${IC[k]}</span><b class="t4">${cost[i]}</b></div></div>`).join('')}
+<span class="ico">${IC[ICONK[k]]}</span><b class="t4">${cost[i]}</b></div></div>`).join('')}
 </div>
 <div class="p2" style="margin-top:${u(12)};height:${u(84)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
 <span class="t7" style="opacity:.8">مدة البحث</span><span class="t6" dir="ltr">${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}</span></div></div>
