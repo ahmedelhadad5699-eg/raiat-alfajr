@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -143,24 +143,35 @@ ${attacks.length ? attacks.map(a => card((a.win ? 'صمدت ' : 'فقدت ') + a
 }
 function questsScreen(st = null, justClaimed = null) {
 const list = st ? questState(st) : [];
-return `
-<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
-${heading('المهام', { right: IC.quest })}
-<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
-${list.map(q => `
-<div class="p1" style="position:relative;flex:0 0 auto;width:100%"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
+const card = q => `
+<div class="p1" style="position:relative;flex:0 0 auto;width:100%;${q.locked ? 'opacity:.62' : ''}"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
 <b class="t5">${q.name}</b>
 <span class="t7" style="flex:0 0 auto;opacity:.85">${q.have}/${q.need}</span>
 </div>
-<span class="t7" style="opacity:.85">${q.desc}</span>
+<span class="t7" style="opacity:.85">${q.desc}${q.repeat === 'weekly' ? ' · ' + q.tag : ''}</span>
 <div class="p7"><b style="width:${Math.round((q.prog / q.need) * 100)}%"></b></div>
 <span class="t7" style="opacity:.65">المكافأة: ${q.reward[0]} حبوب · ${q.reward[1]} خشب · ${q.reward[2]} حديد · ${q.reward[3]} ذهب</span>
-${justClaimed === q.id ? `<span class="t7" style="color:#7BE3A2">استلمت المكافأة</span>`
-: q.claimed ? `<span class="t7" style="opacity:.55">استلمت المكافأة</span>`
+${q.locked ? `<span class="t7" style="opacity:.7">تُفتح بعد: ${q.prereqNames.join('، ')}</span>`
+: justClaimed === q.id ? `<span class="t7" style="color:#7BE3A2">استلمت المكافأة</span>`
+: q.claimed ? `<span class="t7" style="opacity:.55">${q.repeat ? 'استلمت مكافأة ' + q.tag : 'استلمت المكافأة'}</span>`
 : q.done ? `<button class="p3 t6" data-claim="${q.id}" style="width:${u(300)};height:${u(80)}">استلم المكافأة</button>`
 : `<span class="t7" style="opacity:.55">لم تكتمل بعد</span>`}
-</div></div>`).join('')}
+</div></div>`;
+const groups = QTYPES.map(t => {
+const items = list.filter(q => (q.type || 'main') === t.id);
+if (!items.length) return '';
+return `<div style="flex:0 0 auto;display:flex;align-items:center;gap:${u(10)};margin-top:${u(6)}">
+<b class="t6" style="color:#E8B34A">${t.name}</b>
+<div style="flex:1 1 auto;height:${u(2)};background:rgba(232,179,74,.28)"></div>
+</div>
+${items.map(card).join('')}`;
+}).join('');
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+${heading('المهام', { right: IC.quest })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+${groups}
 </div>`;
 }
 function heroesScreen(st = null, sel = null, tier = 0) {
