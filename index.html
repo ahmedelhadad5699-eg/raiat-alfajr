@@ -685,6 +685,73 @@ let n = 0, w = 0;
 for (const k in t) { if (!ROWS[fm.rows[k]]) continue; n += (t[k] || 0) * rowAtk(fm, k); w += t[k] || 0; }
 return w ? n / w : 1;
 }
+const RALLY_WINDOW = 4 * 60 * 1000;
+function rallyOf(s) { return kstate(s).rally || null; }
+function rallyIn(s) { const r = rallyOf(s); return r ? Math.max(0, r.at - Date.now()) : 0; }
+function startRally(s, targetId) {
+if (!allianceOf(s)) return { ok: false, why: 'الحشد للتحالف — انضم لتحالف أولاً' };
+if (rallyOf(s)) return { ok: false, why: 'فيه حشد قائم بالفعل' };
+const p = findPlace(s, targetId);
+if (!p) return { ok: false, why: 'هدف غير معروف' };
+const mine = {};
+let n = 0;
+for (const k in (s.troops || {})) { const v = s.troops[k] || 0; if (v > 0) { mine[k] = v; s.troops[k] = 0; n += v; } }
+if (!n) return { ok: false, why: 'مفيش قوات تدخل بها الحشد' };
+const units = Math.max(20, Math.round((p.power || 800) / 26));
+const allies = { foot: Math.round(units * .55), archer: Math.round(units * .25), horse: Math.round(units * .15), chariot: Math.round(units * .05) };
+const r = { id: 'ral' + Date.now().toString(36), target: { id: p.id, name: p.name, kind: p.kind || 'city' }, at: Date.now() + RALLY_WINDOW, mine, allies, joined: Object.keys(mine).length };
+kstate(s).rally = r;
+return { ok: true, rally: r };
+}
+function resolveRallies(s) {
+const r = rallyOf(s), out = [];
+if (!r || r.at > Date.now()) return out;
+const def = garrison(s, r.target.id);
+const wallLv = r.target.kind === 'city' ? 3 : r.target.kind === 'cap' ? 8 : 10;
+const all = {};
+for (const k in r.mine) all[k] = (all[k] || 0) + r.mine[k];
+for (const k in r.allies) all[k] = (all[k] || 0) + r.allies[k];
+const mineN = sumT(r.mine), allN = sumT(all);
+const fm = formOf(s);
+const b = resolveBattle(all, def, wallLv, k => rowAtk(fm, k), s, k => rowShare(fm, k));
+const share = allN ? mineN / allN : 0;
+const back = {};
+for (const k in b.survivors) { const v = Math.round(b.survivors[k] * share); if (v > 0) back[k] = v; }
+for (const k in back) s.troops[k] = (s.troops[k] || 0) + back[k];
+const lostMine = {};
+for (const k in r.mine) lostMine[k] = Math.max(0, r.mine[k] - (back[k] || 0));
+mail(s).unshift({
+id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99), ts: Date.now(), kind: 'rally',
+place: r.target.name, placeId: r.target.id, targetKind: r.target.kind,
+sent: r.mine, allies: r.allies, lost: lostMine, enemy: def, enemyLost: b.lostD,
+a0: b.a0, d0: b.d0, rounds: b.rounds.length, win: b.win, read: false,
+form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
+});
+if (b.win) {
+if (r.target.kind === 'city') { own(s)[r.target.id] = 'player'; setGarrison(s, r.target.id, b.survivors); }
+else setGarrison(s, r.target.id, {});
+} else setGarrison(s, r.target.id, b.left);
+delete kstate(s).rally;
+out.push({ type: 'rally', win: b.win, place: r.target.name, back });
+return out;
+}
+const FOUND_COST = [500, 400, 300, 60];
+const HOUSE_NAMES = [
+{ name: 'تحالف الفجر', tag: 'FJR' },
+{ name: 'رايات النصر', tag: 'NSR' },
+{ name: 'حرس الساحل', tag: 'SHL' },
+];
+function foundAlliance(s, name, tag) {
+if (allianceOf(s)) return { ok: false, why: 'عندك تحالف بالفعل' };
+if ((s.lv.alliance || 0) < 1) return { ok: false, why: 'ابني دار التحالف أولاً' };
+const nm = String(name || '').trim(), tg = String(tag || '').trim().toUpperCase();
+if (nm.length < 3) return { ok: false, why: 'اسم التحالف قصير' };
+if (!/^[A-Z0-9]{2,4}$/.test(tg)) return { ok: false, why: 'الوسم حرفان إلى أربعة أحرف إنجليزية' };
+if (!canPay(s.res, FOUND_COST)) return { ok: false, why: 'الموارد لا تكفي' };
+pay(s.res, FOUND_COST);
+kstate(s).alliance = { name: nm, tag: tg, leader: 'أنت', members: 1, founded: Date.now() };
+return { ok: true, alliance: kstate(s).alliance };
+}
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].KINGDOMS=KINGDOMS;
@@ -715,6 +782,9 @@ __reg['sim'].ROW_ORDER=ROW_ORDER;
 __reg['sim'].FORMS=FORMS;
 __reg['sim'].rowAtk=rowAtk;
 __reg['sim'].rowShare=rowShare;
+__reg['sim'].RALLY_WINDOW=RALLY_WINDOW;
+__reg['sim'].FOUND_COST=FOUND_COST;
+__reg['sim'].HOUSE_NAMES=HOUSE_NAMES;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -768,6 +838,11 @@ __reg['sim'].formOf=formOf;
 __reg['sim'].setForm=setForm;
 __reg['sim'].setRow=setRow;
 __reg['sim'].formFactor=formFactor;
+__reg['sim'].rallyOf=rallyOf;
+__reg['sim'].rallyIn=rallyIn;
+__reg['sim'].startRally=startRally;
+__reg['sim'].resolveRallies=resolveRallies;
+__reg['sim'].foundAlliance=foundAlliance;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -1859,7 +1934,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -1975,23 +2050,50 @@ const GROWS = [
 { n: 'متجر التحالف', b: 2, k: 'city', p: '32% 30%' },
 { n: 'لوحة التحالف', b: 0, k: 'scene', p: '52% 62%' },
 ];
-function allianceScreen() {
+function allianceScreen(st = null) {
+const r = st ? rallyOf(st) : null;
+const cd = r ? Math.ceil(rallyIn(st) / 1000) : 0;
+const mineN = r ? Object.keys(r.mine).reduce((n, k) => n + (r.mine[k] || 0), 0) : 0;
+const allyN = r ? Object.keys(r.allies).reduce((n, k) => n + (r.allies[k] || 0), 0) : 0;
+const al = st ? allianceOf(st) : null;
+const foundCard = !al ? `
+<div class="p1" style="position:relative;flex:0 0 auto;min-height:${u(250)};width:100%"><div class="in">
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(12)};height:${u(56)}"><b class="t2">أسّس تحالفك</b></div>
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(72)};height:${u(48)}"><span class="t7">اسم ووسم وشعار من عندنا · التكلفة ${FOUND_COST.join(' / ')}</span></div>
+<div class="abs" style="left:${u(24)};right:${u(24)};bottom:${u(18)};height:${u(96)};display:flex;gap:${u(12)}">
+${HOUSE_NAMES.map(h => `<button class="p2 t7" data-found="${h.name}|${h.tag}" style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;gap:${u(8)}">
+<span style="width:${u(56)};height:${u(56)};display:inline-block">${IC.crest}</span>${h.name}</button>`).join('')}
+</div>
+</div></div>` : '';
+const rallyCard = !al ? '' : r ? `
+<div class="p1" style="position:relative;flex:0 0 auto;min-height:${u(210)};width:100%"><div class="in">
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(12)};height:${u(56)}"><b class="t2">حشد على ${r.target.name}</b></div>
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(74)};height:${u(54)}"><span class="t3">قواتك ${mineN} · قوات التحالف ${allyN}</span></div>
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(132)};height:${u(62)}"><b class="t6" data-rally-cd>${cd} ث</b></div>
+<div class="abs" style="left:${u(24)};top:${u(12)};width:${u(150)};height:${u(150)};border:${u(3)} solid var(--gold);background-image:var(--art-army);background-size:cover;background-position:50% 30%"></div>
+</div></div>` : `
+<div class="p1" style="position:relative;flex:0 0 auto;min-height:${u(190)};width:100%"><div class="in">
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(12)};height:${u(56)}"><b class="t2">حشد التحالف</b></div>
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(72)};height:${u(48)}"><span class="t7">يجمع كل قواتك المتاحة على أقرب مدينة غير تابعة لك</span></div>
+<button class="p3 abs t5" data-rally="start" style="left:${u(24)};bottom:${u(20)};width:${u(300)};height:${u(96)}">ابدأ حشد</button>
+</div></div>`;
 return `
 <div class="abs" style="inset:0;background:radial-gradient(120% 60% at 50% 0%,#1b2f42,#0d1a26 70%)"></div>
 ${heading('التحالف', { right: IC.crest })}
 <div class="p1 abs" style="${R(24, 240, 1032, 390)}"><div class="in">
 <div class="abs" style="left:${u(24)};top:${u(24)};width:${u(300)};height:${u(330)};border:${u(3)} solid var(--gold);background-image:var(--art-guild);background-size:cover;background-position:50% 30%"></div>
 <div class="abs" style="left:${u(360)};top:${u(24)};right:${u(24)};height:${u(330)}">
-<div class="abs" style="inset-inline-end:0;top:0;height:${u(66)}"><b class="t2">رايات الفجر</b></div>
-<div class="abs" style="inset-inline-end:0;top:${u(72)};height:${u(48)}"><span class="t3">القائد: سيفان</span></div>
+<div class="abs" style="inset-inline-end:0;top:0;height:${u(66)}"><b class="t2">${al ? al.name : 'بدون تحالف'}</b></div>
+<div class="abs" style="inset-inline-end:0;top:${u(72)};height:${u(48)}"><span class="t3">${al ? 'الوسم: ' + al.tag + ' · القائد: ' + al.leader : 'لم تؤسس تحالفاً بعد'}</span></div>
 <div class="abs" style="inset-inline-end:0;top:${u(126)};height:${u(48)}"><span class="t3">المقاطعات: 0/3</span></div>
 <div class="abs" style="inset-inline-end:0;top:${u(180)};height:${u(48)}"><span class="t3">اللغة: العربية</span></div>
-<div class="abs" style="inset-inline-end:0;top:${u(234)};height:${u(48)}"><span class="t3">الأعضاء: 30/50</span></div>
-<div class="abs" style="inset-inline-end:0;top:${u(282)};height:${u(48)}"><b class="t4">القوة: 1.2M</b></div>
+<div class="abs" style="inset-inline-end:0;top:${u(234)};height:${u(48)}"><span class="t3">الأعضاء: ${al ? al.members : 0}/50</span></div>
+<div class="abs" style="inset-inline-end:0;top:${u(282)};height:${u(48)}"><b class="t4">القوة: ${st ? fmt(power(st)) : '0'}</b></div>
 </div>
 </div></div>
 <div class="abs ctr" style="${R(480, 624, 120, 84)}">${IC.star8}</div>
 <div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(720)};bottom:${u(196)};display:flex;flex-direction:column;gap:${u(10)}">
+${foundCard}${rallyCard}
 ${GROWS.map((r, i) => `
 <div class="p1" style="position:relative;flex:1;min-height:${u(112)};width:100%"><div class="in">
 <div class="abs" style="inset-inline-end:${u(24)};top:${u(10)};bottom:${u(10)};left:${u(260)};display:flex;align-items:center">
@@ -2095,7 +2197,7 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf} = __reg['sim'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, formScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -2206,7 +2308,7 @@ document.head.appendChild(l);
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'alliance' ? allianceScreen() : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -2417,6 +2519,29 @@ const fb = e.target.closest('[data-form]');
 if (fb) { const r = setForm(st, fb.dataset.form); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
 const rb = e.target.closest('[data-rowset]');
 if (rb) { const [ln, rw] = rb.dataset.rowset.split(':'); const r = setRow(st, ln, rw); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
+const fd = e.target.closest('[data-found]');
+if (fd) {
+const [nm, tg] = fd.dataset.found.split('|');
+const r = foundAlliance(st, nm, tg);
+if (!r.ok) return toast(r.why);
+save(st); openPanel('alliance'); paintRes(); snd.build();
+toast('تأسس ' + r.alliance.name + ' — الوسم ' + r.alliance.tag);
+return;
+}
+const rl = e.target.closest('[data-rally]');
+if (rl) {
+if (rl.dataset.rally === 'start') {
+const w = worldOf(st), all = [...w.cities, ...w.capitals];
+const tgt = all.find(p => !own(st)[p.id]) || null;
+if (!tgt) return toast('مفيش هدف متاح');
+const r = startRally(st, tgt.id);
+if (!r.ok) return toast(r.why);
+save(st); openPanel('alliance'); paintRes(); snd.build();
+toast('بدأ الحشد على ' + tgt.name);
+return;
+}
+return;
+}
 const act = e.target.closest('[data-act]');
 if (act) {
 const a = act.dataset.act;
@@ -2440,6 +2565,8 @@ return toast('قريباً');
 setInterval(() => {
 const done = tick(st, 1000);
 const fought = resolveMarches(st);
+const rallied = resolveRallies(st);
+if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ? 'نجح الحشد على ' + r.place : 'فشل الحشد على ' + r.place); }); paintBadge(); }
 if (done.length) {
 save(st); paintCity();
 done.forEach(j => {
