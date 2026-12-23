@@ -2748,6 +2748,7 @@ toast('اختر مدينة على الخريطة'); return;
 if (a === 'form') { openPanel('form'); return; }
 if (a === 'watch') { openPanel('defence'); return; }
 if (a === 'quests') { openPanel('quests'); return; }
+if (a === 'stable') { openPanel('army'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
