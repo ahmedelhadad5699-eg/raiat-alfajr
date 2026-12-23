@@ -1032,6 +1032,71 @@ function claimSeason(s) {
   return { ok: true, reward: SEASON_REWARD };
 }
 
+/* ---------- the seasonal event ----------
+   One event runs on a fixed, deterministic cycle: two days live, five days of
+   rest, anchored to a fixed date so the window is the same for everyone and
+   nothing is invented at runtime. Points come from what the kingdom actually
+   produces while the event is live, and the tiers are thresholds, not a fake
+   leaderboard. */
+const EVENT_MS = 2 * 864e5;
+const EVENT_GAP = 5 * 864e5;
+const EVENT_NAME = 'سباق الجمع';
+const EVENT_TIERS = [
+  { id: 'bronze', name: 'برونزي', at: 1500, reward: [600, 400, 200, 40] },
+  { id: 'silver', name: 'فضي',    at: 4000, reward: [1200, 900, 500, 120] },
+  { id: 'gold',   name: 'ذهبي',   at: 8000, reward: [2400, 1800, 900, 300] },
+];
+function eventWindow(s) {
+  const k = kstate(s), now = Date.now();
+  const anchor = k.eventAnchor || (k.eventAnchor = Date.UTC(2026, 11, 20, 0, 0, 0));
+  const cycle = EVENT_MS + EVENT_GAP;
+  const cyc = Math.floor((now - anchor) / cycle);
+  const start = anchor + cyc * cycle;      // stable inside a cycle, so the event keeps its points
+  const el = Math.max(0, now - start);
+  const active = el < EVENT_MS;
+  return { active, start, end: start + EVENT_MS, left: active ? EVENT_MS - el : cycle - el };
+}
+const sumRes = s => (s.res.food || 0) + (s.res.wood || 0) + (s.res.stone || 0) + (s.res.gold || 0);
+function eventOf(s) {
+  const k = kstate(s), w = eventWindow(s);
+  let e = k.event;
+  if (!e || e.start !== w.start) e = k.event = { start: w.start, base: 0, points: 0, joined: false, claimed: {} };
+  // points are the highest pile you built up since joining, so spending does not erase progress
+  if (e.joined) {
+    const now = sumRes(s) - (e.base || 0);
+    if (now > (e.points || 0)) e.points = now;
+  }
+  return e;
+}
+function joinEvent(s) {
+  const w = eventWindow(s);
+  if (!w.active) return { ok: false, why: 'لا فعالية شغّالة الآن' };
+  const e = eventOf(s);
+  if (e.joined) return { ok: false, why: 'أنت مسجّل بالفعل' };
+  e.joined = true;
+  e.base = sumRes(s);
+  e.points = 0;
+  return { ok: true };
+}
+function eventTier(s) {
+  const e = eventOf(s);
+  let t = null;
+  for (const x of EVENT_TIERS) if (e.points >= x.at) t = x;
+  return t;
+}
+function claimEvent(s, tierId) {
+  const w = eventWindow(s);
+  if (!w.active) return { ok: false, why: 'الفعالية انتهت' };
+  const e = eventOf(s), t = EVENT_TIERS.find(x => x.id === tierId);
+  if (!t) return { ok: false, why: 'فئة غير معروفة' };
+  if (e.points < t.at) return { ok: false, why: 'لسه ما وصلتش الفئة دي' };
+  if (e.claimed[tierId]) return { ok: false, why: 'استلمت مكافأة الفئة دي' };
+  e.claimed[tierId] = true;
+  const keys = ['food', 'wood', 'stone', 'gold'];
+  for (let i = 0; i < 4; i++) s.res[keys[i]] = (s.res[keys[i]] || 0) + t.reward[i];
+  return { ok: true, reward: t.reward };
+}
+
 
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
@@ -1084,6 +1149,10 @@ __reg['sim'].SEASON_MS=SEASON_MS;
 __reg['sim'].SEASON_COOL=SEASON_COOL;
 __reg['sim'].SEASON_REWARD=SEASON_REWARD;
 __reg['sim'].STAGE_NAME=STAGE_NAME;
+__reg['sim'].EVENT_MS=EVENT_MS;
+__reg['sim'].EVENT_GAP=EVENT_GAP;
+__reg['sim'].EVENT_NAME=EVENT_NAME;
+__reg['sim'].EVENT_TIERS=EVENT_TIERS;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -1173,6 +1242,11 @@ __reg['sim'].medalAtk=medalAtk;
 __reg['sim'].medalEco=medalEco;
 __reg['sim'].seasonOf=seasonOf;
 __reg['sim'].claimSeason=claimSeason;
+__reg['sim'].eventWindow=eventWindow;
+__reg['sim'].eventOf=eventOf;
+__reg['sim'].joinEvent=joinEvent;
+__reg['sim'].eventTier=eventTier;
+__reg['sim'].claimEvent=claimEvent;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
