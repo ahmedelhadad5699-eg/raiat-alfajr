@@ -1048,7 +1048,7 @@ const EVENT_TIERS = [
 ];
 function eventWindow(s) {
   const k = kstate(s), now = Date.now();
-  const anchor = k.eventAnchor || (k.eventAnchor = Date.UTC(2026, 11, 20, 0, 0, 0));
+  const anchor = k.eventAnchor || (k.eventAnchor = Date.UTC(2026, 11, 23, 0, 0, 0));
   const cycle = EVENT_MS + EVENT_GAP;
   const cyc = Math.floor((now - anchor) / cycle);
   const start = anchor + cyc * cycle;      // stable inside a cycle, so the event keeps its points
