@@ -407,6 +407,8 @@ if (m.target.kind === 'city') {
 own(s)[m.target.id] = 'player';
 setGarrison(s, m.target.id, b.survivors);
 startHold(s, m.target.id, findPlace(s, m.target.id) ? findPlace(s, m.target.id).power : 1500);
+const drop = grantGear(s, DROPS[m.target.id]);
+if (drop) report.drop = drop.name;
 }
 else setGarrison(s, m.target.id, {});
 out.push({ type: 'victory', march: m, report });
@@ -483,7 +485,7 @@ return { id, level: s.research[id] };
 const roomLv = (s, id) => (s.lv && s.lv[id]) || 1;
 const ecoMult = (s, res) => {
 let m = 1 + 0.03 * resLevel(s, 'econ');
-m *= 1 + 0.02 * (roomLv(s, 'room_throne') - 1);
+m *= 1 + 0.02 * (roomLv(s, 'room_throne') - 1) + medalEco(s);
 if (res === 'food') m *= 1 + 0.04 * resLevel(s, 'silo');
 return m;
 };
@@ -759,9 +761,83 @@ function heroAtkBonus(s) {
 let n = 0;
 for (const id of activeHeroes(s)) { const h = heroOf(id); if (h) n += h.atk; }
 const hall = 1 + 0.05 * (roomLv(s, 'room_hall') - 1);
-return Math.min(0.35, (n / 12000) * hall);
+return Math.min(0.45, (n / 12000) * hall + gearAtk(s) / 4000 + medalAtk(s));
 }
-function heroCapBonus(s) { return 25 * activeHeroes(s).length; }
+function heroCapBonus(s) { return 25 * activeHeroes(s).length + Math.round(gearHp(s) / 100); }
+const SLOTS = [
+{ id: 'weapon',  name: 'سلاح' },
+{ id: 'armour',  name: 'درع' },
+{ id: 'helmet',  name: 'خوذة' },
+{ id: 'trinket', name: 'حلية' },
+];
+const GEAR = {
+w1: { name: 'رمح الصحراء',    slot: 'weapon',  tier: 3, atk: 90,  hp: 0,   from: 'مدينة الرمل' },
+a1: { name: 'درع النخيل',     slot: 'armour',  tier: 3, atk: 0,   hp: 240, from: 'قرية النخيل' },
+h1: { name: 'خوذة البوادي',   slot: 'helmet',  tier: 3, atk: 40,  hp: 160, from: 'مخيم البوادي' },
+t1: { name: 'خاتم الساحل',    slot: 'trinket', tier: 3, atk: 60,  hp: 120, from: 'برج الساحل' },
+w2: { name: 'سيف الشمال',     slot: 'weapon',  tier: 2, atk: 160, hp: 0,   from: 'عاصمة الشمال' },
+a2: { name: 'درع العاصمة',    slot: 'armour',  tier: 2, atk: 0,   hp: 420, from: 'قصر المملكة' },
+};
+const DROPS = { c1: 'w1', c2: 'a1', c3: 'h1', c4: 't1', k1c: 'w2', palace: 'a2' };
+function gearOwned(s) { const k = kstate(s); return k.gear || (k.gear = {}); }
+function equipOf(s) { const k = kstate(s); return k.equip || (k.equip = {}); }
+function grantGear(s, id) {
+if (!GEAR[id]) return null;
+const g = gearOwned(s);
+if (g[id]) return null;
+g[id] = true;
+return GEAR[id];
+}
+function equipItem(s, heroId, itemId) {
+const it = GEAR[itemId];
+if (!it) return { ok: false, why: 'قطعة غير معروفة' };
+if (!gearOwned(s)[itemId]) return { ok: false, why: 'مش عندك القطعة دي' };
+const e = equipOf(s);
+const mine = e[heroId] || (e[heroId] = {});
+for (const h in e) if (e[h][it.slot] === itemId) delete e[h][it.slot];
+mine[it.slot] = itemId;
+return { ok: true, slot: it.slot };
+}
+function unequip(s, heroId, slot) {
+const e = equipOf(s);
+if (e[heroId]) delete e[heroId][slot];
+return { ok: true };
+}
+function heroGear(heroId, s) {
+const out = {};
+const e = equipOf(s)[heroId] || {};
+for (const slot in e) { const it = GEAR[e[slot]]; if (it) out[slot] = { id: e[slot], ...it }; }
+return out;
+}
+function gearAtk(s) {
+let n = 0;
+for (const h in equipOf(s)) for (const slot in equipOf(s)[h]) { const it = GEAR[equipOf(s)[h][slot]]; if (it) n += it.atk; }
+return n;
+}
+function gearHp(s) {
+let n = 0;
+for (const h in equipOf(s)) for (const slot in equipOf(s)[h]) { const it = GEAR[equipOf(s)[h][slot]]; if (it) n += it.hp; }
+return n;
+}
+const MEDALS = [
+{ id: 'mv', name: 'وسام أول نصر',  of: 'wins',  need: 1, atk: 0.02, eco: 0 },
+{ id: 'ml', name: 'وسام الأرض',    of: 'held',  need: 1, atk: 0,    eco: 0.02 },
+{ id: 'mb', name: 'وسام الباني',   of: 'build', need: 6, atk: 0,    eco: 0.03 },
+{ id: 'ms', name: 'وسام العالم',   of: 'res',   need: 3, atk: 0.01, eco: 0.01 },
+];
+function medalsEarned(s) {
+const k = kstate(s), pk = k.peaks || (k.peaks = {});
+const now = {
+wins: mail(s).filter(r => (r.kind === 'battle' || r.kind === 'rally') && r.win).length,
+held: heldCities(s).length,
+build: Object.keys(s.lv || {}).reduce((n, id) => n + Math.max(0, (s.lv[id] || 1) - 1), 0),
+res: Object.keys(s.research || {}).reduce((n, id) => n + (s.research[id] || 0), 0),
+};
+for (const key in now) pk[key] = Math.max(pk[key] || 0, now[key]);
+return MEDALS.filter(m => (pk[m.of] || 0) >= m.need);
+}
+function medalAtk(s) { return medalsEarned(s).reduce((n, m) => n + m.atk, 0); }
+function medalEco(s) { return medalsEarned(s).reduce((n, m) => n + m.eco, 0); }
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].KINGDOMS=KINGDOMS;
@@ -805,6 +881,10 @@ __reg['sim'].HEROES=HEROES;
 __reg['sim'].heroOf=heroOf;
 __reg['sim'].tierOf=tierOf;
 __reg['sim'].heroesWithArt=heroesWithArt;
+__reg['sim'].SLOTS=SLOTS;
+__reg['sim'].GEAR=GEAR;
+__reg['sim'].DROPS=DROPS;
+__reg['sim'].MEDALS=MEDALS;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -881,6 +961,17 @@ __reg['sim'].activeHeroes=activeHeroes;
 __reg['sim'].toggleHero=toggleHero;
 __reg['sim'].heroAtkBonus=heroAtkBonus;
 __reg['sim'].heroCapBonus=heroCapBonus;
+__reg['sim'].gearOwned=gearOwned;
+__reg['sim'].equipOf=equipOf;
+__reg['sim'].grantGear=grantGear;
+__reg['sim'].equipItem=equipItem;
+__reg['sim'].unequip=unequip;
+__reg['sim'].heroGear=heroGear;
+__reg['sim'].gearAtk=gearAtk;
+__reg['sim'].gearHp=gearHp;
+__reg['sim'].medalsEarned=medalsEarned;
+__reg['sim'].medalAtk=medalAtk;
+__reg['sim'].medalEco=medalEco;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -1990,7 +2081,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -2191,15 +2282,17 @@ ${hero ? `
 <span class="t7">دفاع ${hero.def}</span>
 <span class="t7">صحة ${hero.hp}</span>
 <span class="t7" style="margin-top:${u(8)};opacity:.85">${hero.skill.n}: ${hero.skill.d}</span>
+<span class="t7" style="opacity:.75">${(() => { const g = heroGear(hero.id, st); const n = Object.keys(g).length; return n ? 'العتاد: ' + Object.keys(g).map(k => g[k].name).join(' · ') : 'بلا عتاد'; })()}</span>
 </div>
 </div>
 <div class="row" style="gap:${u(10)};margin-top:auto">
-<button class="p3 t6" data-heroon="${hero.id}" style="flex:1;height:${u(96)}">${act.includes(hero.id) ? 'أخرجه من الميدان' : 'أضفه للميدان'}</button>
-<button class="p2 t6" data-heroclose="1" style="flex:0 0 30%;height:${u(96)}">إغلاق</button>
+<button class="p3 t6" data-heroon="${hero.id}" style="flex:1 1 auto;height:${u(96)}">${act.includes(hero.id) ? 'أخرجه من الميدان' : 'أضفه للميدان'}</button>
+<button class="p4 t6" data-gear="${hero.id}" style="flex:0 0 26%;height:${u(96)}">العتاد</button>
+<button class="p2 t6" data-heroclose="1" style="flex:0 0 22%;height:${u(96)}">إغلاق</button>
 </div>
 </div></div>` : ''}
 <div class="abs row" style="left:${u(24)};right:${u(24)};top:${hero ? u(840) : u(310)};height:${u(76)};justify-content:space-between;align-items:center">
-<span class="t7">الميدان ${act.length}/3 · الأبطال المتاحون ${all.length} من ${HEROES.length}</span>
+<span class="t7">الميدان ${act.length}/3 · الأبطال ${all.length} من ${HEROES.length}${st ? ' · أوسمة ' + medalsEarned(st).length : ''}</span>
 <button class="p2 t7" data-act="stable" style="flex:0 0 auto;height:${u(76)};padding:0 ${u(22)}">الإسطبل والتدريب</button>
 </div>
 <div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${hero ? u(928) : u(376)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(10)}">
@@ -2405,7 +2498,7 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus} = __reg['sim'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -2542,6 +2635,35 @@ screen = name === 'map' ? 'map' : 'city';
 document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + screen));
 if (screen === 'map') { needArt('map'); wireMap(); }
 snd.tap();
+}
+function openGear(heroId) {
+const h = heroOf(heroId); if (!h) return;
+const owned = gearOwned(st), cur = heroGear(heroId, st);
+const slotCard = sl => {
+const it = cur[sl.id];
+const opts = Object.keys(GEAR).filter(g => GEAR[g].slot === sl.id && owned[g] && (!it || it.id !== g));
+return `<div class="p2" style="margin-top:${u(10)}"><div class="in" style="padding:${u(12)}">
+<div class="row" style="justify-content:space-between;align-items:center">
+<span class="t7" style="opacity:.8">${sl.name}</span>
+<b class="t7">${it ? it.name + ' · هجوم ' + it.atk + ' · صحة ' + it.hp : 'فاضي'}</b>
+</div>
+${it ? `<button class="p2 t7" data-eq="${heroId}|-" data-slot="${sl.id}" style="margin-top:${u(8)};width:100%;height:${u(64)}">انزع</button>` : ''}
+${opts.map(g => `<button class="p3 t7" data-eq="${heroId}|${g}" style="margin-top:${u(8)};width:100%;height:${u(64)}">${GEAR[g].name} · هجوم ${GEAR[g].atk} · صحة ${GEAR[g].hp}</button>`).join('')}
+</div></div>`;
+};
+$('#sheet-in').innerHTML = `
+<div class="row" style="gap:${u(14)};align-items:flex-start">
+<div style="flex:1 1 auto;min-width:0">
+<b class="t2" style="display:block">عتاد ${h.name}</b>
+<span class="t7" style="display:block;margin-top:${u(4)}">كل قطعة تأتي من مكان تُفتحه، ولا تُشترى</span>
+</div>
+<button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
+<svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
+</button>
+</div>
+${SLOTS.map(slotCard).join('')}`;
+$('#sheet').classList.add('on');
+snd.open();
 }
 function openSheet(id) {
 const b = BUILD[id]; if (!b) return;
@@ -2746,6 +2868,15 @@ const hr = e.target.closest('[data-hero]');
 if (hr) { heroSel = hr.dataset.hero; openPanel('heroes'); snd.open(); return; }
 const hc = e.target.closest('[data-heroclose]');
 if (hc) { heroSel = null; openPanel('heroes'); return; }
+const gb = e.target.closest('[data-gear]');
+if (gb) { openGear(gb.dataset.gear); return; }
+const eq = e.target.closest('[data-eq]');
+if (eq) {
+const [hid, iid] = eq.dataset.eq.split('|');
+const r = iid === '-' ? unequip(st, hid, eq.dataset.slot || '') : equipItem(st, hid, iid);
+if (!r.ok) return toast(r.why);
+save(st); openGear(hid); snd.build(); return;
+}
 const ho = e.target.closest('[data-heroon]');
 if (ho) {
 const r = toggleHero(st, ho.dataset.heroon);
