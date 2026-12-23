@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>رايات الفجر</title>
+<link rel="manifest" href="manifest.json">
 <style>:root{
   --ink:#f6ead2; --ink-dim:#c2b192; --gold:#e9bd63; --gold-2:#f7dda0;
   --panel:rgba(20,26,32,.86); --panel-2:rgba(14,19,24,.94);
@@ -394,6 +395,7 @@ canvas{display:block;width:100%;height:100%}
 import { boot } from './js/app.js';
 boot();
 </script>
+<script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
 <script type="module">
 const __reg={};
 __reg['art']={};
@@ -772,7 +774,9 @@ function palace(ctx, O, lv) {
   ctx.beginPath(); ctx.arc(cx, cy - 82 * s, 4.4, 0, 7); ctx.fillStyle = '#fbe8a6'; ctx.fill();
   // corner towers
   for (const [bx, by] of [[pl.B[0] - 28, pl.B[1] - 6], [pl.D[0] + 2, pl.D[1] - 4]]) {
-    const tw = box(ctx, [bx, by], .5, .5, 54, C.stoneD, { courses: 9 });
+    const tw = box(ctx, [bx, by], .5, .5, 44, C.stoneD, { courses: 8 });
+    box(ctx, [bx + .06, by + .06], .38, .38, 5, C.stone, { courses: 2 });
+    box(ctx, [bx + .13, by + .13], .24, .24, 4, C.stoneD, { courses: 1 });
     pyramid(ctx, { A: tw.A, B: tw.B, C: tw.C, D: tw.D, h: 0 }, 16, { roof: C.tileB });
     flag(ctx, (tw.A[0] + tw.C[0]) / 2, (tw.A[1] + tw.C[1]) / 2 - 14, 26, C.cloth[lv % 2 ? 0 : 1], lv);
   }
@@ -881,7 +885,7 @@ function mine(ctx, O, lv, gold) {
   const { cx, cy } = mound(ctx, O, lv, gold ? '#b09a76' : '#a89d8c');
   const ey0 = cy + 10;
   // stone-framed adit
-  const w = 11, h = 22;
+  const w = 12, h = 30;
   path(ctx, [[cx - w, ey0], [cx - w + 2, ey0 - h], [cx + w - 2, ey0 - h], [cx + w, ey0]]);
   ctx.fillStyle = '#3a2a1a'; ctx.fill();
   path(ctx, [[cx - w + 3, ey0], [cx - w + 4, ey0 - h + 3], [cx + w - 4, ey0 - h + 3], [cx + w - 3, ey0]]);
@@ -900,13 +904,13 @@ function mine(ctx, O, lv, gold) {
   // headframe: timber A-frame with a winding wheel
   const hx0 = cx, hy0 = ey0 - h - 2;
   ctx.strokeStyle = '#7a5530'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.moveTo(hx0 - 13, hy0); ctx.lineTo(hx0 - 4, hy0 - 34);
-  ctx.moveTo(hx0 + 13, hy0); ctx.lineTo(hx0 + 4, hy0 - 34); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(hx0 - 6, hy0 - 34); ctx.lineTo(hx0 + 6, hy0 - 34);
+  ctx.beginPath(); ctx.moveTo(hx0 - 15, hy0); ctx.lineTo(hx0 - 5, hy0 - 44);
+  ctx.moveTo(hx0 + 15, hy0); ctx.lineTo(hx0 + 5, hy0 - 44); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hx0 - 7, hy0 - 44); ctx.lineTo(hx0 + 7, hy0 - 44);
   ctx.strokeStyle = '#8f6a3c'; ctx.lineWidth = 2.6; ctx.stroke();
-  ctx.beginPath(); ctx.arc(hx0, hy0 - 40, 7, 0, 7);
+  ctx.beginPath(); ctx.arc(hx0, hy0 - 50, 9, 0, 7);
   ctx.fillStyle = '#6b4a26'; ctx.fill();
-  ctx.beginPath(); ctx.arc(hx0, hy0 - 40, 4, 0, 7);
+  ctx.beginPath(); ctx.arc(hx0, hy0 - 50, 5, 0, 7);
   ctx.strokeStyle = '#c9a367'; ctx.lineWidth = 1.4; ctx.stroke();
   // cart on rails
   ctx.strokeStyle = 'rgba(70,54,36,.7)'; ctx.lineWidth = 1.6;
@@ -1573,7 +1577,7 @@ class WorldMap {
       const dx = u - .5, dy = v - .5;
       const island = 1 - Math.min(1, Math.sqrt(dx * dx + dy * dy) * 2.05);
       el[y * S + x] = fbm(u * 3.1, v * 3.1) * .55 + island * .95;
-      mo[y * S + x] = n2(u * 2.1 + 5, v * 2.1 + 3) * .5 + .5;
+      mo[y * S + x] = n2(u * 1.25 + 5, v * 1.25 + 3) * .5 + .5;
     }
     const img = ctx.createImageData(S, S);
     const col = (e, m) => {
@@ -1622,7 +1626,7 @@ class WorldMap {
       ctx.strokeStyle = 'rgba(120,178,196,.5)'; ctx.lineWidth = .9; ctx.stroke();
     }
     // forest + mountain stamps
-    for (let i = 0; i < 2000; i++) {
+    for (let i = 0; i < 1400; i++) {
       const x = r() * S, y = r() * S;
       const e = el[(y | 0) * S + (x | 0)], m = mo[(y | 0) * S + (x | 0)];
       if (e > .44 && e < .66 && m > .5) {
