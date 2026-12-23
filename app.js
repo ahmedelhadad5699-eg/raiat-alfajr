@@ -281,7 +281,7 @@ const t = TROOP[line]; const k = lineTier(s, line) - 1;
 return { atk: t.atk * (1 + TIER_ATK * k), def: t.def * (1 + TIER_DEF * k), hp: t.hp * (1 + TIER_HP * k) };
 }
 function totalTroops(s) { let n = 0; for (const k in (s.troops || {})) n += s.troops[k] || 0; return n; }
-function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1) + (capBonus ? capBonus(s) : 0); }
+function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1) + (capBonus ? capBonus(s) : 0) + heroCapBonus(s); }
 function troopPower(t) { let n = 0; for (const k in t) n += (t[k] || 0) * TROOP[k].atk; return n; }
 function train(s, type, n) {
 const t = TROOP[type]; if (!t) return { ok: false, why: 'نوع غير معروف' };
@@ -386,7 +386,7 @@ continue;
 const def = garrison(s, m.target.id);
 const wallLv = m.target.kind === 'city' ? 3 : m.target.kind === 'cap' ? 8 : 10;
 const fm = formOf(s);
-const b = resolveBattle(m.troops, def, wallLv, k => troopMult(s, k) * rowAtk(fm, k), s, k => rowShare(fm, k));
+const b = resolveBattle(m.troops, def, wallLv, k => troopMult(s, k) * rowAtk(fm, k) * (1 + heroAtkBonus(s)), s, k => rowShare(fm, k));
 const report = {
 id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99),
 ts: now, kind: 'battle', place: m.target.name, placeId: m.target.id, targetKind: m.target.kind,
@@ -551,7 +551,7 @@ for (const k in r.mine) all[k] = (all[k] || 0) + r.mine[k];
 for (const k in r.allies) all[k] = (all[k] || 0) + r.allies[k];
 const mineN = sumT(r.mine), allN = sumT(all);
 const fm = formOf(s);
-const b = resolveBattle(all, def, wallLv, k => rowAtk(fm, k), s, k => rowShare(fm, k));
+const b = resolveBattle(all, def, wallLv, k => rowAtk(fm, k) * (1 + heroAtkBonus(s)), s, k => rowShare(fm, k));
 const share = allN ? mineN / allN : 0;
 const back = {};
 for (const k in b.survivors) { const v = Math.round(b.survivors[k] * share); if (v > 0) back[k] = v; }
@@ -696,6 +696,58 @@ const keys = ['food', 'wood', 'stone', 'gold'];
 for (let i = 0; i < 4; i++) s.res[keys[i]] = (s.res[keys[i]] || 0) + q.reward[i];
 return { ok: true, reward: q.reward };
 }
+const TIERS = [
+{ id: 1, name: 'أسطوري',   color: '#E8B34A' },
+{ id: 2, name: 'ملحمي',    color: '#B07BE3' },
+{ id: 3, name: 'نادر',     color: '#4FA3E3' },
+{ id: 4, name: 'غير عادي', color: '#5FBF7F' },
+{ id: 5, name: 'عادي',     color: '#9AA5AE' },
+];
+const HEROES = [
+{ id: 'h1',  name: 'فارس السَّرى',  tier: 1, cls: 'رمح', atk: 1250, def: 980,  hp: 6400, skill: { n: 'اندفاع الفجر',   d: 'أول ضربة في المسير أقوى' }, art: 1 },
+{ id: 'h2',  name: 'رامي السهام',    tier: 1, cls: 'قوس', atk: 1410, def: 620,  hp: 5900, skill: { n: 'مطر بعيد',      d: 'يضرب قبل التحام الصفوف' },  art: 2 },
+{ id: 'h3',  name: 'حارس الحصن',     tier: 2, cls: 'درع', atk: 760,  def: 1680, hp: 8200, skill: { n: 'الجدار الحي',   d: 'يخفض خسائر الحامية' },      art: 3 },
+{ id: 'h4',  name: 'حكيم النار',     tier: 2, cls: 'سحر', atk: 1530, def: 540,  hp: 5100, skill: { n: 'لهيب الصف',     d: 'يحرق الصف الأول للعدو' },   art: 4 },
+{ id: 'h5',  name: 'سيف الفجر',      tier: 3, cls: 'سيف', atk: 1320, def: 870,  hp: 6300, skill: { n: 'ضربة مزدوجة',   d: 'جولة إضافية عند التفوق' },  art: 5 },
+{ id: 'h6',  name: 'حامل الراية',    tier: 3, cls: 'راية', atk: 980, def: 1140, hp: 7000, skill: { n: 'ثبات الجيش',    d: 'يرفع روح الجيش في الطريق' }, art: 6 },
+{ id: 'h7',  name: 'ساجد الليل',     tier: 4, cls: 'درع' }, { id: 'h8',  name: 'مُرهف الرمح',   tier: 4, cls: 'رمح' },
+{ id: 'h9',  name: 'صقر البادية',    tier: 4, cls: 'قوس' }, { id: 'h10', name: 'ناظم العقد',    tier: 4, cls: 'سحر' },
+{ id: 'h11', name: 'خطّاف السيف',    tier: 4, cls: 'سيف' }, { id: 'h12', name: 'ناشر البيرق',   tier: 4, cls: 'راية' },
+{ id: 'h13', name: 'عابد الصحراء',   tier: 4, cls: 'رمح' }, { id: 'h14', name: 'ساكن الريح',    tier: 4, cls: 'قوس' },
+{ id: 'h15', name: 'دِرع الليل',     tier: 4, cls: 'درع' }, { id: 'h16', name: 'مُوقد الجمر',   tier: 4, cls: 'سحر' },
+{ id: 'h17', name: 'حاد الشفرة',     tier: 5, cls: 'سيف' }, { id: 'h18', name: 'رافع العلم',    tier: 5, cls: 'راية' },
+{ id: 'h19', name: 'ظل الساحل',      tier: 5, cls: 'قوس' }, { id: 'h20', name: 'حصان الريح',    tier: 5, cls: 'رمح' },
+{ id: 'h21', name: 'صخرة الجنوب',    tier: 5, cls: 'درع' }, { id: 'h22', name: 'كاتب الرمل',    tier: 5, cls: 'سحر' },
+{ id: 'h23', name: 'صارم الوادي',    tier: 5, cls: 'سيف' }, { id: 'h24', name: 'حامل اللواء',   tier: 5, cls: 'راية' },
+{ id: 'h25', name: 'نجمة الغروب',    tier: 5, cls: 'قوس' }, { id: 'h26', name: 'مطعان الخيل',   tier: 5, cls: 'رمح' },
+{ id: 'h27', name: 'سور المدينة',    tier: 5, cls: 'درع' }, { id: 'h28', name: 'لهيب الفجر',    tier: 5, cls: 'سحر' },
+{ id: 'h29', name: 'ماضي الحدّ',     tier: 5, cls: 'سيف' }, { id: 'h30', name: 'خافق الراية',   tier: 5, cls: 'راية' },
+{ id: 'h31', name: 'رفيق الدرب',     tier: 5, cls: 'قوس' }, { id: 'h32', name: 'عالي الصوت',    tier: 5, cls: 'رمح' },
+{ id: 'h33', name: 'ثابت القدم',     tier: 5, cls: 'درع' }, { id: 'h34', name: 'حكيم السحر',    tier: 5, cls: 'سحر' },
+{ id: 'h35', name: 'صافي الذهن',     tier: 5, cls: 'سيف' }, { id: 'h36', name: 'صاحب الراية',   tier: 5, cls: 'راية' },
+].map(h => {
+if (h.atk) return h;
+const base = { 4: 700, 5: 520 }[h.tier] || 520;
+const k = { 'رمح': [1, .8, 1], 'قوس': [1.1, .55, .95], 'درع': [.7, 1.3, 1.25], 'سيف': [1.05, .8, 1], 'سحر': [1.15, .5, .9], 'راية': [.85, .95, 1.1] }[h.cls] || [1, 1, 1];
+return { ...h, atk: Math.round(base * k[0]), def: Math.round(base * k[1]), hp: Math.round(base * 5 * k[2]), skill: { n: 'مهارة ' + h.cls, d: 'تزيد قوة ' + h.cls }, art: 0 };
+});
+const heroOf = id => HEROES.find(h => h.id === id) || null;
+const tierOf = t => TIERS.find(x => x.id === t) || TIERS[4];
+const heroesWithArt = () => HEROES.filter(h => h.art);
+function activeHeroes(s) { const k = kstate(s); return k.heroes || (k.heroes = []); }
+function toggleHero(s, id) {
+const a = activeHeroes(s), i = a.indexOf(id);
+if (i >= 0) { a.splice(i, 1); return { ok: true, on: false }; }
+if (a.length >= 3) return { ok: false, why: 'الميدان يستقبل ثلاثة أبطال' };
+if (!heroOf(id) || !heroOf(id).art) return { ok: false, why: 'هذا البطل لم ينزل بعد' };
+a.push(id); return { ok: true, on: true };
+}
+function heroAtkBonus(s) {
+let n = 0;
+for (const id of activeHeroes(s)) { const h = heroOf(id); if (h) n += h.atk; }
+return Math.min(0.35, n / 12000);
+}
+function heroCapBonus(s) { return 25 * activeHeroes(s).length; }
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].KINGDOMS=KINGDOMS;
@@ -733,6 +785,11 @@ __reg['sim'].HOLD_MS=HOLD_MS;
 __reg['sim'].COUNTER_DELAY=COUNTER_DELAY;
 __reg['sim'].PROTECT_MS=PROTECT_MS;
 __reg['sim'].QUESTS=QUESTS;
+__reg['sim'].TIERS=TIERS;
+__reg['sim'].HEROES=HEROES;
+__reg['sim'].heroOf=heroOf;
+__reg['sim'].tierOf=tierOf;
+__reg['sim'].heroesWithArt=heroesWithArt;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -805,6 +862,10 @@ __reg['sim'].heldCities=heldCities;
 __reg['sim'].attackLog=attackLog;
 __reg['sim'].questState=questState;
 __reg['sim'].claimQuest=claimQuest;
+__reg['sim'].activeHeroes=activeHeroes;
+__reg['sim'].toggleHero=toggleHero;
+__reg['sim'].heroAtkBonus=heroAtkBonus;
+__reg['sim'].heroCapBonus=heroCapBonus;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -1914,7 +1975,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -2073,6 +2134,64 @@ ${justClaimed === q.id ? `<span class="t7" style="color:#7BE3A2">استلمت ا
 </div></div>`).join('')}
 </div>`;
 }
+function heroesScreen(st = null, sel = null, tier = 0) {
+const act = st ? activeHeroes(st) : [];
+const all = heroesWithArt();
+const shown = tier ? all.filter(h => h.tier === tier) : all;
+const hero = sel ? heroOf(sel) : null;
+const chip = (t) => {
+const on = tier === t.id;
+return `<button class="p2 t7" data-tierfilter="${t.id}" style="${on ? 'box-shadow:0 0 0 ' + u(4) + ' ' + t.color + ';' : 'opacity:.72'}">${t.name}</button>`;
+};
+const row = h => {
+const t = tierOf(h.tier), on = act.includes(h.id);
+return `<button class="p1" data-hero="${h.id}" style="position:relative;width:100%;flex:0 0 auto;min-height:${u(150)};text-align:start">
+<div class="in" style="display:flex;align-items:center;gap:${u(16)};padding:${u(12)}">
+<div style="flex:0 0 auto;width:${u(110)};height:${u(126)};border:${u(3)} solid ${t.color};border-radius:${u(8)};background-image:var(--art-h${h.art});background-size:contain;background-position:50% 100%;background-repeat:no-repeat;background-color:rgba(0,0,0,.25)"></div>
+<div style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:${u(6)}">
+<b class="t5">${h.name}</b>
+<span class="t7" style="color:${t.color}">${t.name} · ${h.cls}</span>
+<span class="t7" style="opacity:.75">هجوم ${h.atk} · دفاع ${h.def}</span>
+</div>
+${on ? `<span class="t7" style="flex:0 0 auto;color:#7BE3A2">في الميدان</span>` : ''}
+</div></button>`;
+};
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#18212c 0%,#20232a 40%,#141110 100%)"></div>
+${heading('الأبطال', { right: IC.hero })}
+<div class="abs" style="left:${u(24)};right:${u(24)};top:${u(232)};height:${u(60)}">
+<div class="row" style="gap:${u(8)};height:100%">
+<button class="p2 t7" data-tierfilter="0" style="${tier === 0 ? 'box-shadow:0 0 0 ' + u(4) + ' #E0BA6E;' : 'opacity:.72'}">الكل</button>
+${TIERS.map(chip).join('')}
+</div>
+</div>
+${hero ? `
+<div class="p1 abs" style="left:${u(24)};right:${u(24)};top:${u(306)};height:${u(560)}"><div class="in" style="padding:${u(16)};display:flex;flex-direction:column;gap:${u(10)}">
+<div style="display:flex;gap:${u(14)}">
+<div style="flex:0 0 auto;width:${u(230)};height:${u(340)};border:${u(3)} solid ${tierOf(hero.tier).color};border-radius:${u(10)};background-image:var(--art-hf${hero.art});background-size:contain;background-position:50% 100%;background-repeat:no-repeat;background-color:rgba(0,0,0,.3)"></div>
+<div style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:${u(8)}">
+<b class="t3">${hero.name}</b>
+<span class="t7" style="color:${tierOf(hero.tier).color}">${tierOf(hero.tier).name} · ${hero.cls}</span>
+<span class="t7">هجوم ${hero.atk}</span>
+<span class="t7">دفاع ${hero.def}</span>
+<span class="t7">صحة ${hero.hp}</span>
+<span class="t7" style="margin-top:${u(8)};opacity:.85">${hero.skill.n}: ${hero.skill.d}</span>
+</div>
+</div>
+<div class="row" style="gap:${u(10)};margin-top:auto">
+<button class="p3 t6" data-heroon="${hero.id}" style="flex:1;height:${u(96)}">${act.includes(hero.id) ? 'أخرجه من الميدان' : 'أضفه للميدان'}</button>
+<button class="p2 t6" data-heroclose="1" style="flex:0 0 30%;height:${u(96)}">إغلاق</button>
+</div>
+</div></div>` : ''}
+<div class="abs row" style="left:${u(24)};right:${u(24)};top:${hero ? u(880) : u(310)};height:${u(76)};justify-content:space-between;align-items:center">
+<span class="t7">الميدان ${act.length}/3 · الأبطال المتاحون ${all.length} من ${HEROES.length}</span>
+<button class="p2 t7" data-act="stable" style="flex:0 0 auto;height:${u(76)};padding:0 ${u(22)}">الإسطبل والتدريب</button>
+</div>
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${hero ? u(966) : u(376)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(10)}">
+${shown.length ? shown.map(row).join('') : `<div class="p1"><div class="in" style="padding:${u(20)}"><span class="t7" style="opacity:.8">لا أبطال بهذه الرتبة بعد</span></div></div>`}
+</div>
+`;
+}
 const GROWS = [
 { n: 'مهام المقاطعة', b: 3, k: 'scene', p: '30% 40%' },
 { n: 'حرب التحالف', b: 1, k: 'army', p: '48% 16%' },
@@ -2224,6 +2343,7 @@ __reg['screens'].armyScreen=armyScreen;
 __reg['screens'].formScreen=formScreen;
 __reg['screens'].defenceScreen=defenceScreen;
 __reg['screens'].questsScreen=questsScreen;
+__reg['screens'].heroesScreen=heroesScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
 __reg['screens'].Sound=Sound;
@@ -2231,11 +2351,11 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
-let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null;
+let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
 const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : Math.round(n).toString();
 const WORLD = {
 home: { x: 520, y: 470 },
@@ -2333,6 +2453,17 @@ const g = document.createElement('link');
 g.id = 'art6'; g.rel = 'stylesheet'; g.href = 'a6.css';
 document.head.appendChild(g);
 }
+if (name === 'heroes' && !document.getElementById('art7')) {
+const l = document.createElement('link');
+l.id = 'art7'; l.rel = 'stylesheet'; l.href = 'a7.css';
+document.head.appendChild(l);
+}
+if (name === 'herobig' && !document.getElementById('art8')) {
+const l = document.createElement('link');
+l.id = 'art8'; l.rel = 'stylesheet'; l.href = 'a8.css';
+document.head.appendChild(l);
+needArt('heroes');
+}
 if (name === 'army' && !document.getElementById('art3')) {
 const l = document.createElement('link');
 l.id = 'art3'; l.rel = 'stylesheet'; l.href = 'a3.css';
@@ -2341,14 +2472,16 @@ document.head.appendChild(l);
 }
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
+if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
 function closePanel() { $('#panel').classList.remove('on'); $('#panel').innerHTML = ''; }
 function go(name) {
-if (name === 'army' || name === 'alliance' || name === 'research') { openPanel(name); return; }
+if (name === 'army') { openPanel('heroes'); return; }
+if (name === 'alliance' || name === 'research') { openPanel(name); return; }
 if (name === 'mail') { openPanel('mail'); readMail(st); save(st); paintBadge(); return; }
 closePanel();
 screen = name === 'map' ? 'map' : 'city';
@@ -2553,6 +2686,19 @@ const fb = e.target.closest('[data-form]');
 if (fb) { const r = setForm(st, fb.dataset.form); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
 const rb = e.target.closest('[data-rowset]');
 if (rb) { const [ln, rw] = rb.dataset.rowset.split(':'); const r = setRow(st, ln, rw); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
+const hf = e.target.closest('[data-tierfilter]');
+if (hf) { heroTier = Number(hf.dataset.tierfilter) || 0; openPanel('heroes'); snd.tap(); return; }
+const hr = e.target.closest('[data-hero]');
+if (hr) { heroSel = hr.dataset.hero; openPanel('heroes'); snd.open(); return; }
+const hc = e.target.closest('[data-heroclose]');
+if (hc) { heroSel = null; openPanel('heroes'); return; }
+const ho = e.target.closest('[data-heroon]');
+if (ho) {
+const r = toggleHero(st, ho.dataset.heroon);
+if (!r.ok) return toast(r.why);
+save(st); openPanel('heroes'); paintRes(); snd.build();
+return;
+}
 const cq = e.target.closest('[data-claim]');
 if (cq) {
 const r = claimQuest(st, cq.dataset.claim);
