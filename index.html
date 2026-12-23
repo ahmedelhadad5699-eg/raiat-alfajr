@@ -101,6 +101,7 @@ border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:60;p
 .mapart{background-image:var(--art-map);background-size:100% 100%;background-repeat:no-repeat}
 .maplbl{font-weight:600;line-height:1;color:#F6E7C8;white-space:nowrap;letter-spacing:0;
 text-shadow:0 calc(1.5 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.7),0 0 calc(6 * var(--u)) rgba(0,0,0,.35)}
+.cground{position:absolute;left:0;top:0;width:100vw;height:100vh;pointer-events:none}
 .plot{pointer-events:none}
 .plotart{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat;
 filter:drop-shadow(calc(5 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgba(44,26,8,.42))}
@@ -153,6 +154,7 @@ food: { per: 42, from: 'grain' },
 wood: { per: 36, from: 'wood' },
 stone: { per: 22, from: 'stone' },
 gold: { per: 9, from: 'gold' },
+trade: { per: 6, from: 'market' },
 };
 const BUILD = {
 grain:      { name: 'مخزن الحبوب',  cost: [180, 120, 60, 10],   time: 240, max: 10, desc: 'مخزن الحبوب. ينتج الطعام الذي يطعم الجيش.' },
@@ -165,10 +167,12 @@ warehouse:  { name: 'المستودع',     cost: [220, 180, 120, 20],  time: 30
 wall:       { name: 'السور',        cost: [260, 200, 220, 30],  time: 540, max: 10, desc: 'السور. دفاع المدينة ويرفع قوة الحماية.' },
 watchtower: { name: 'برج المراقبة', cost: [280, 220, 160, 35],  time: 480, max: 10, desc: 'برج المراقبة. يكشف المسيرات القادمة ويوسّع الرؤية.' },
 alliance:   { name: 'دار التحالف',  cost: [360, 280, 200, 60],  time: 900, max: 10, desc: 'دار التحالف. يفتح مساعدات التحالف والمهام الجماعية.' },
+market:     { name: 'السوق',        cost: [300, 240, 140, 30],  time: 420, max: 10, desc: 'السوق. تجارة المدينة: تزيد إنتاج الذهب وتفتح صفقات البيع والشراء.' },
+qasr:       { name: 'القصر',        cost: [520, 420, 380, 90],  time: 1200, max: 10, desc: 'القصر. قلب المدينة. لا يمكن ترقية أي مبنى فوق مستواه.' },
 };
 const START = {
 res: { food: 4800, wood: 3200, stone: 1800, gold: 120 },
-lv: { grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, academy: 1, warehouse: 1, wall: 1, watchtower: 1, alliance: 1 },
+lv: { qasr: 1, grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, academy: 1, warehouse: 1, wall: 1, watchtower: 1, alliance: 1, market: 1 },
 troops: { lancer: 0, archer: 0, guardian: 0, mage: 0, sword: 0, banner: 0 },
 research: {},
 queue: [],
@@ -217,9 +221,17 @@ res.food += Math.round(cost[0] * .5); res.wood += Math.round(cost[1] * .5);
 res.stone += Math.round(cost[2] * .5); res.gold += Math.round(cost[3] * .5);
 }
 function rates(s) {
-const out = {};
-for (const k in RATE) out[k] = RATE[k].per * (s.lv[RATE[k].from] || 0);
+const out = { food: 0, wood: 0, stone: 0, gold: 0 };
+for (const k in RATE) {
+if (k === 'trade') continue;
+out[k] += RATE[k].per * (s.lv[RATE[k].from] || 0);
+}
+out.gold += RATE.trade.per * (s.lv.market || 0);
 return out;
+}
+function gateOf(s, id) {
+if (id === 'qasr') return BUILD.qasr.max;
+return Math.min(BUILD[id] ? BUILD[id].max : 10, s.lv.qasr || 1);
 }
 function power(s) {
 let p = 0;
@@ -253,6 +265,7 @@ const cost = costOf(id, lv);
 if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
 if (s.queue.some(j => j.id === id)) return { ok: false, why: 'المبنى قيد الترقية' };
 if (s.queue.length >= 2) return { ok: false, why: 'قائمة البناء ممتلئة' };
+if (lv >= gateOf(s, id)) return { ok: false, why: id === 'qasr' ? 'القصر في أقصى مستواه' : 'رقّ القصر أولاً' };
 pay(s.res, cost);
 const ms = timeOf(id, lv) * 1000;
 const job = { id, kind, start: Date.now(), end: Date.now() + ms, cost };
@@ -283,6 +296,7 @@ __reg['sim'].canPay=canPay;
 __reg['sim'].pay=pay;
 __reg['sim'].refund=refund;
 __reg['sim'].rates=rates;
+__reg['sim'].gateOf=gateOf;
 __reg['sim'].power=power;
 __reg['sim'].tick=tick;
 __reg['sim'].enqueue=enqueue;
@@ -643,39 +657,46 @@ grain: { x0: 0.184, x1: 0.814, y1: 0.885 },
 wood: { x0: 0.145, x1: 0.855, y1: 0.885 },
 stone: { x0: 0.055, x1: 0.945, y1: 0.885 },
 gold: { x0: 0.055, x1: 0.945, y1: 0.885 },
-barracks: { x0: 0.094, x1: 0.904, y1: 0.885 },
+barracks: { x0: 0, x1: 1, y1: 1 },
 academy: { x0: 0.104, x1: 0.895, y1: 0.885 },
 warehouse: { x0: 0.084, x1: 0.916, y1: 0.885 },
 wall: { x0: 0.020, x1: 0.980, y1: 0.885 },
 watchtower: { x0: 0.365, x1: 0.635, y1: 0.885 },
 alliance: { x0: 0.094, x1: 0.904, y1: 0.885 },
+market: { x0: 0, x1: 1, y1: 1 },
+qasr: { x0: 0, x1: 1, y1: 1 },
 };
 const PLOTS = [
-{ id: 'watchtower', x: 168, y: 1010, w: 118 },
-{ id: 'academy',    x: 452, y: 1020, w: 320 },
-{ id: 'barracks',   x: 800, y: 1010, w: 318 },
-{ id: 'gold',       x: 224, y: 1252, w: 306 },
-{ id: 'stone',      x: 556, y: 1262, w: 316 },
-{ id: 'grain',      x: 862, y: 1252, w: 262 },
-{ id: 'wood',       x: 322, y: 1492, w: 288 },
-{ id: 'warehouse',  x: 690, y: 1496, w: 316 },
-{ id: 'alliance',   x: 214, y: 1738, w: 306 },
-{ id: 'wall',       x: 714, y: 1748, w: 430 },
+{ id: 'wall',       x: 540, y: 900,  w: 470 },
+{ id: 'qasr',       x: 540, y: 995,  w: 470 },
+{ id: 'watchtower', x: 142, y: 1180, w: 118 },
+{ id: 'academy',    x: 888, y: 1180, w: 245 },
+{ id: 'barracks',   x: 175, y: 1350, w: 258 },
+{ id: 'wood',       x: 452, y: 1362, w: 248 },
+{ id: 'warehouse',  x: 712, y: 1350, w: 252 },
+{ id: 'stone',      x: 935, y: 1362, w: 248 },
+{ id: 'alliance',   x: 158, y: 1520, w: 252 },
+{ id: 'grain',      x: 388, y: 1534, w: 252 },
+{ id: 'market',     x: 648, y: 1534, w: 252 },
+{ id: 'gold',       x: 898, y: 1520, w: 252 },
 ];
+let GS = 1;   // vertical stretch: the city fills the room above the story plate
+const BASE = 1580;
 function plotEl(p, st) {
 const b = BB[p.id], visw = b.x1 - b.x0, cw = p.w / visw;
-const left = p.x - p.w / 2 - cw * b.x0, top = p.y - b.y1 * cw;
+const gy = 640 + (p.y - 640) * GS;
+const left = p.x - p.w / 2 - cw * b.x0, top = gy - b.y1 * cw;
 const lv = (st.lv && st.lv[p.id]) || 1;
 const job = (st.queue || []).find(j => j.id === p.id);
 const nm = BUILDNAME[p.id] || p.id;
 const rightPct = (1 - b.x1) * 100, botPct = (1 - b.y1) * 100;
-return `<div class="plot abs" style="left:${u(left)};top:${u(top)};width:${u(cw)};height:${u(cw)};z-index:${Math.round(p.y)}">
+return `<div class="plot abs" style="left:${u(left)};top:${u(top)};width:${u(cw)};height:${u(cw)};z-index:${Math.round(gy)}">
 <div class="plotsh" style="left:50%;bottom:${botPct}%;width:${u(p.w * 0.92)};height:${u(p.w * 0.26)}"></div>
 <div class="plotart${job ? ' wip' : ''}" style="background-image:var(--art-b-${p.id})"></div>
 <button class="plotbtn abs" style="left:${b.x0 * 100}%;top:0;width:${visw * 100}%;height:${b.y1 * 100}%" data-plot="${p.id}" aria-label="${nm}"></button>
-${job ? '' : `<div class="lvl" style="right:${rightPct - 2}%;bottom:${botPct + 6}%;width:${u(56)};height:${u(56)}">${lv}</div>`}
+${job ? '' : `<div class="lvl" style="right:${rightPct + 4}%;bottom:${botPct + 2}%;width:${u(46)};height:${u(46)}">${lv}</div>`}
 ${job ? `<div class="cbar" style="left:50%;bottom:${botPct - 6}%;width:${u(210)};height:${u(22)}"><i data-pg="${job.start}|${job.end}"></i></div>
-<div class="cbadge" style="right:${rightPct - 2}%;bottom:${botPct + 6}%;width:${u(64)};height:${u(64)}">${IC.build}</div>` : ''}
+<div class="cbadge" style="right:${rightPct - 2}%;bottom:${botPct + 6}%;width:${u(54)};height:${u(54)}">${IC.build}</div>` : ''}
 </div>`;
 }
 function queueStrip(st) {
@@ -704,11 +725,68 @@ ${wide ? slot(slots[0]) + '<div style="width:1px;height:56%;background:rgba(214,
 </div>
 </div></div>`;
 }
-const BUILDNAME = { grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'محجر الحجر', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
+const BUILDNAME = { qasr: 'القصر', market: 'السوق', grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'محجر الحجر', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
+function palm(x, y, k) {
+const f = (a, b, c) => `<path d="M${x} ${y} q${a * k} ${-18 * k} ${b * k} ${-26 * k} q${c * k} ${14 * k} ${-b * k} ${26 * k} z"/>`;
+return `<g fill="#4E6B32" opacity=".92">
+<rect x="${x - 2.5 * k}" y="${y - 46 * k}" width="${5 * k}" height="${46 * k}" rx="${2 * k}" fill="#6B4A2A"/>
+${f(-30, -34, 30)}${f(30, 34, -30)}${f(-16, -38, 40)}${f(16, 38, -40)}${f(0, 0, 44)}
+</g>`;
+}
+function cityGround(dh) {
+const W = 1080, T = 640;
+const merlons = [];
+for (let i = 0; i < 30; i++) {
+const t = Math.PI * (1.03 + i * (0.94 / 29));
+const cx = 540 + 505 * Math.cos(t), cy = 1215 + 360 * Math.sin(t);
+merlons.push(`<rect x="${(cx - 10).toFixed(1)}" y="${(cy - 22).toFixed(1)}" width="20" height="34" rx="5" fill="#DCCBA2"/>`);
+}
+const joints = [];
+for (let i = 1; i < 5; i++) {
+const t = i / 5, dy = 250 * t, dx = 300 * t;
+joints.push(`<path d="M${540 - dx} 1215 L540 ${1215 - dy}"/><path d="M540 ${1215 - dy} L${540 + dx} 1215"/><path d="M${540 + dx} 1215 L540 ${1215 + dy}"/><path d="M540 ${1215 + dy} L${540 - dx} 1215"/>`);
+}
+return `<svg class="cground" viewBox="0 0 ${W} ${dh}" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+<linearGradient id="gf" gradientUnits="userSpaceOnUse" x1="0" y1="${T}" x2="0" y2="${T + 170}"><stop offset="0" stop-color="#8FA05A" stop-opacity="0"/><stop offset="1" stop-color="#8FA05A"/></linearGradient>
+<linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="0" y1="${T + 170}" x2="0" y2="2400"><stop offset="0" stop-color="#8FA05A"/><stop offset=".5" stop-color="#7C8D4A"/><stop offset="1" stop-color="#5B6B36"/></linearGradient>
+<linearGradient id="sh" gradientUnits="userSpaceOnUse" x1="0" y1="620" x2="0" y2="760"><stop offset="0" stop-color="#2A2416" stop-opacity=".3"/><stop offset="1" stop-color="#2A2416" stop-opacity="0"/></linearGradient>
+<linearGradient id="pz" gradientUnits="userSpaceOnUse" x1="0" y1="955" x2="0" y2="1475"><stop offset="0" stop-color="#E7DBBC"/><stop offset="1" stop-color="#C8B58C"/></linearGradient>
+</defs>
+<g transform="translate(0,${(T * (1 - GS)).toFixed(2)}) scale(1,${GS.toFixed(3)})">
+<rect x="0" y="${T}" width="${W}" height="170" fill="url(#gf)"/>
+<rect x="0" y="${T + 168}" width="${W}" height="2600" fill="url(#gr)"/>
+<rect x="0" y="${T - 30}" width="${W}" height="140" fill="url(#sh)"/>
+<ellipse cx="540" cy="1215" rx="540" ry="470" fill="#6C7C42" opacity=".45"/>
+<ellipse cx="540" cy="1215" rx="505" ry="360" fill="none" stroke="#6E5734" stroke-width="36" opacity=".45"/>
+<ellipse cx="540" cy="1215" rx="505" ry="360" fill="none" stroke="#C6B289" stroke-width="24"/>
+<ellipse cx="540" cy="1215" rx="481" ry="338" fill="none" stroke="#E6D7B0" stroke-width="3" opacity=".55"/>
+${merlons.join('')}
+<g fill="#C3AE83">
+<path d="M505 958 L575 958 L566 760 L514 760 Z"/>
+<path d="M852 1180 L852 1252 L1052 1244 L1052 1186 Z"/>
+<path d="M228 1180 L228 1252 L28 1244 L28 1186 Z"/>
+<path d="M505 1472 L575 1472 L568 1660 L512 1660 Z"/>
+</g>
+<path d="M540 955 L850 1215 L540 1475 L230 1215 Z" fill="url(#pz)" stroke="#9E8659" stroke-width="8"/>
+<path d="M540 982 L822 1215 L540 1448 L258 1215 Z" fill="none" stroke="#B9A57E" stroke-width="3" opacity=".85"/>
+<g stroke="#AE986E" stroke-width="2.6" opacity=".55" fill="none">${joints.join('')}</g>
+<circle cx="540" cy="1215" r="52" fill="#D8C9A6" stroke="#9E8659" stroke-width="6"/>
+<circle cx="540" cy="1215" r="30" fill="#AFC0C4" opacity=".9"/>
+<circle cx="540" cy="1215" r="15" fill="#DDE8E7"/>
+${palm(272, 1042, 1.5)}${palm(808, 1042, 1.5)}${palm(272, 1388, 1.5)}${palm(808, 1388, 1.5)}
+${palm(120, 1006, 1.2)}${palm(960, 1006, 1.2)}${palm(120, 1440, 1.2)}${palm(960, 1440, 1.2)}
+</g>
+</svg>`;
+}
 function cityScreen(st) {
+const dh = Math.max(1920, (window.innerHeight || 844) * 1080 / Math.max(1, window.innerWidth || 390));
+const plateTop = dh - 264 - 156 - 18;
+GS = Math.min(1.5, Math.max(1, (plateTop - 640) / (BASE - 640)));
 return `
 <div class="citybg"></div>
 <div class="ground abs" style="left:0;top:${u(640)};width:100vw;height:calc(100vh - ${u(600)})"></div>
+${cityGround(dh)}
 ${resourceBar(st)}
 ${SIDE_L.map((b, i) => `<button class="p5 abs" style="${R(24, 264 + i * 156, 144, 144)}" data-act="${b.id}">
 ${b.ic}<span class="lb6">${b.lb}</span></button>`).join('')}
