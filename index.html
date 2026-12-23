@@ -277,10 +277,10 @@ canvas{display:block;width:100%;height:100%}
 .tree svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:104px;z-index:3}
 .node .med{position:relative;width:66px;height:66px;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(60% 60% at 38% 26%,#4a3a1e,#231a0c 72%);
+  background:radial-gradient(62% 62% at 38% 24%,#6d5426,#412f11 64%,#241a09 100%);
   border:3px solid #b98c3a;box-shadow:0 0 0 2px #5d4517,0 4px 12px rgba(0,0,0,.7),inset 0 2px 6px rgba(0,0,0,.8),inset 0 0 10px rgba(247,224,160,.25)}
-.node .med svg{width:36px;height:36px}
-.node.locked .med{filter:grayscale(.55) brightness(.72)}
+.node .med svg{width:38px;height:38px;filter:brightness(1.35) saturate(1.1) drop-shadow(0 1px 2px rgba(0,0,0,.85))}
+.node.locked .med{filter:grayscale(.28) brightness(.88)}
 .node .nm{font-size:9.5px;font-weight:900;color:#e8d6ad;margin-top:4px;text-align:center;line-height:1.15;text-shadow:0 1px 2px #000}
 .node .lvp{width:56px;height:16px;margin-top:3px;display:grid;place-items:center;font-size:9.5px;font-weight:900;color:#3a2a10;
   background:linear-gradient(180deg,#f7e8bf,#d0b276);border:1px solid #6d4f1c;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.6)}
@@ -307,7 +307,7 @@ canvas{display:block;width:100%;height:100%}
 .gnotice span{flex:1;min-width:0;font-size:10.5px;color:#bfe8b2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow{position:relative;display:flex;align-items:center;gap:9px;height:76px;margin:0 10px 6px;padding:0 9px;border-radius:7px;overflow:hidden;
   border:1px solid var(--gold3);background:#101827;box-shadow:0 2px 8px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,236,190,.16)}
-.grow .thumb{position:absolute;inset:0;background-size:220% auto;background-position:50% 50%;opacity:.95}
+.grow .thumb{position:absolute;inset:0;background-size:cover;background-position:50% 50%;opacity:.95}
 .grow .thumb:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,12,20,.15),rgba(8,12,20,.75) 60%,rgba(8,12,20,.9))}
 .grow .plq{position:relative;padding:4px 12px;font-size:11.5px;font-weight:900;color:#3a2a10;border-radius:4px;
   background:linear-gradient(180deg,#f7e8bf,#dcc189);border:1px solid #7c5f22;box-shadow:0 2px 5px rgba(0,0,0,.5)}
@@ -1485,12 +1485,12 @@ const RESEARCH = [
 ];
 
 const ROWS = [
-  { n: 'مهام المقاطعات', b: 1, p: '20% 30%' },
-  { n: 'حرب الحلف', b: 1, p: '70% 40%' },
-  { n: 'مقاطعة الحلف', b: 0, p: '40% 70%' },
-  { n: 'البحث', b: 20, p: '80% 60%' },
-  { n: 'هدايا الحلف', b: 0, p: '25% 85%' },
-  { n: 'متجر الحلف', b: 0, p: '60% 20%' },
+  { n: 'مهام المقاطعات', b: 1, k: 'city', p: '32% 30%', f: 'saturate(1.05)' },
+  { n: 'حرب الحلف', b: 1, k: 'army', p: '48% 16%', f: 'contrast(1.08)' },
+  { n: 'مقاطعة الحلف', b: 0, k: 'scene', p: '12% 66%', f: 'hue-rotate(-12deg) saturate(1.1)' },
+  { n: 'البحث', b: 20, k: 'guild', p: '50% 34%', f: 'brightness(1.06)' },
+  { n: 'هدايا الحلف', b: 0, k: 'scene', p: '86% 22%', f: 'hue-rotate(18deg) brightness(1.05)' },
+  { n: 'متجر الحلف', b: 0, k: 'city', p: '72% 82%', f: 'saturate(1.15) brightness(1.04)' },
 ];
 
 const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : Math.round(n).toString();
@@ -1596,7 +1596,7 @@ function allianceScreen(st) {
       <div class="gnotice"><span class="gi">✓</span><span>انضم لاعب جديد إلى الحلف</span><span style="color:#8ce06f">›</span></div>
       ${ROWS.map(r => `
         <button class="grow">
-          <span class="thumb" style="background-image:var(--art-scene);background-position:${r.p}"></span>
+          <span class="thumb" style="background-image:var(--art-${r.k});background-position:${r.p};filter:${r.f}"></span>
           <span class="plq">${r.n}</span>
           <span class="arw">›</span>
           ${r.b ? `<i class="badge">${r.b}</i>` : ''}
