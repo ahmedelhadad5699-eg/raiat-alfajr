@@ -626,6 +626,37 @@ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id 
 if (screen === 'map') { needArt('map'); wireMap(); }
 snd.tap();
 }
+function openReport(id) {
+const r = mail(st).find(x => x.id === id);
+if (!r) return;
+const sum = o => Object.keys(o || {}).reduce((n, k) => n + (o[k] || 0), 0);
+const list = o => Object.keys(o || {}).filter(k => o[k]).map(k => (TROOP[k] ? TROOP[k].name : k) + ' ' + o[k]).join(' · ') || '—';
+const log = r.log || [];
+const row = x => `<div class="p2" style="margin-top:${u(8)}"><div class="in" style="padding:${u(10)};display:flex;justify-content:space-between;gap:${u(10)}">
+<span class="t7" style="opacity:.8">جولة ${x.r}</span>
+<span class="t7">ضربتك ${x.sa} · ضربتهم ${x.sd}</span>
+<span class="t7" style="opacity:.85">خسائرك ${x.ka} · خسائرهم ${x.kd}</span>
+</div></div>`;
+$('#sheet-in').innerHTML = `
+<div class="row" style="gap:${u(14)};align-items:flex-start">
+<div style="flex:1 1 auto;min-width:0">
+<b class="t2" style="display:block">${r.kind === 'counter' ? (r.win ? 'صمدت ' : 'فقدت ') : (r.win ? 'نصر في ' : 'هزيمة في ')}${r.place}</b>
+<span class="t7" style="display:block;margin-top:${u(4)}">${r.kind === 'rally' ? 'حشد' : r.kind === 'counter' ? 'هجوم مضاد' : 'مسير'} · ${r.rounds || 0} جولات${r.form ? ' · التشكيل ' + r.form : ''}</span>
+</div>
+<button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
+<svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
+</button>
+</div>
+<div class="p2" style="margin-top:${u(12)}"><div class="in" style="padding:${u(12)}">
+<div class="t7">جيشك ${r.a0} · خسائرك ${sum(r.lost)} · خسائرهم ${sum(r.enemyLost)} من ${r.d0}</div>
+<div class="t7" style="margin-top:${u(6)};opacity:.8">أرسلت: ${list(r.sent)}</div>
+${r.allies ? `<div class="t7" style="margin-top:${u(4)};opacity:.8">التحالف أرسل: ${list(r.allies)}</div>` : ''}
+${r.drop ? `<div class="t7" style="margin-top:${u(4)};color:#E8B34A">غنيمة: ${r.drop}</div>` : ''}
+</div></div>
+${log.length ? log.map(row).join('') : `<div class="t7" style="margin-top:${u(12)};opacity:.6">التفاصيل جولة بجولة مش محفوظة للتقرير القديم ده</div>`}`;
+$('#sheet').classList.add('on');
+snd.open();
+}
 function openGear(heroId) {
 const h = heroOf(heroId); if (!h) return;
 const owned = gearOwned(st), cur = heroGear(heroId, st);
@@ -872,6 +903,8 @@ const hr = e.target.closest('[data-hero]');
 if (hr) { heroSel = hr.dataset.hero; openPanel('heroes'); snd.open(); return; }
 const hc = e.target.closest('[data-heroclose]');
 if (hc) { heroSel = null; openPanel('heroes'); return; }
+const rp = e.target.closest('[data-report]');
+if (rp) { openReport(rp.dataset.report); return; }
 const gb = e.target.closest('[data-gear]');
 if (gb) { openGear(gb.dataset.gear); return; }
 const eq = e.target.closest('[data-eq]');
