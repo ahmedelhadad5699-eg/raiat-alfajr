@@ -21,6 +21,11 @@ warehouse:  { name: 'المستودع',     cost: [220, 180, 120, 20],  time: 30
 wall:       { name: 'السور',        cost: [260, 200, 220, 30],  time: 540, max: 10, desc: 'السور. دفاع المدينة ويرفع قوة الحماية.' },
 watchtower: { name: 'برج المراقبة', cost: [280, 220, 160, 35],  time: 480, max: 10, desc: 'برج المراقبة. يكشف المسيرات القادمة ويوسّع الرؤية.' },
 alliance:   { name: 'دار التحالف',  cost: [360, 280, 200, 60],  time: 900, max: 10, desc: 'دار التحالف. يفتح مساعدات التحالف والمهام الجماعية.' },
+room_throne:   { name: 'قاعة العرش',    cost: [420, 320, 260, 70],  time: 720, max: 5, desc: 'قاعة العرش. ترفع إنتاج المملكة كله مع كل مستوى.' },
+room_treasury: { name: 'الخزينة',        cost: [380, 300, 220, 60],  time: 640, max: 5, desc: 'الخزينة. تزيد الذهب الداخل كل يوم.' },
+room_library:  { name: 'المكتبة',        cost: [400, 340, 240, 65],  time: 700, max: 5, desc: 'المكتبة. تقصر مدة كل بحث.' },
+room_barracks: { name: 'غرفة الثكنات',   cost: [360, 280, 200, 55],  time: 600, max: 5, desc: 'غرفة الثكنات داخل القصر. ترفع سعة الجيش.' },
+room_hall:     { name: 'قاعة الأبطال',   cost: [440, 360, 280, 80],  time: 780, max: 5, desc: 'قاعة الأبطال. تزيد أثر الأبطال في الميدان.' },
 market:     { name: 'السوق',        cost: [300, 240, 140, 30],  time: 420, max: 10, desc: 'السوق. تجارة المدينة: تزيد إنتاج الذهب وتفتح صفقات البيع والشراء.' },
 stables:    { name: 'الإسطبل',      cost: [280, 220, 140, 30],  time: 480, max: 10, desc: 'الإسطبل. يرفع سعة الجيش وسرعة التدريب.' },
 qasr:       { name: 'القصر',        cost: [520, 420, 380, 90],  time: 1200, max: 10, desc: 'القصر. قلب المدينة. لا يمكن ترقية أي مبنى فوق مستواه.' },
@@ -204,10 +209,12 @@ out[k] += RATE[k].per * (s.lv[RATE[k].from] || 0) * ecoMult(s, k);
 }
 out.gold += RATE.trade.per * (s.lv.market || 0) * ecoMult(s, 'gold');
 out.gold += cityTax(s);
+out.gold += 8 * (roomLv(s, 'room_treasury') - 1);
 return out;
 }
 function gateOf(s, id) {
 if (id === 'qasr') return BUILD.qasr.max;
+if (String(id).indexOf('room_') === 0) return BUILD[id] ? BUILD[id].max : 5;
 return Math.min(BUILD[id] ? BUILD[id].max : 10, s.lv.qasr || 1);
 }
 function power(s) {
@@ -281,7 +288,7 @@ const t = TROOP[line]; const k = lineTier(s, line) - 1;
 return { atk: t.atk * (1 + TIER_ATK * k), def: t.def * (1 + TIER_DEF * k), hp: t.hp * (1 + TIER_HP * k) };
 }
 function totalTroops(s) { let n = 0; for (const k in (s.troops || {})) n += s.troops[k] || 0; return n; }
-function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1) + (capBonus ? capBonus(s) : 0) + heroCapBonus(s); }
+function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1) + 12 * (roomLv(s, 'room_barracks') - 1) + (capBonus ? capBonus(s) : 0) + heroCapBonus(s); }
 function troopPower(t) { let n = 0; for (const k in t) n += (t[k] || 0) * TROOP[k].atk; return n; }
 function train(s, type, n) {
 const t = TROOP[type]; if (!t) return { ok: false, why: 'نوع غير معروف' };
@@ -436,7 +443,11 @@ const k = Math.pow(1.6, lv);
 const base = { silo: [700, 300, 0, 25], build: [400, 700, 200, 25], econ: [900, 900, 300, 50], horse: [1100, 700, 400, 60], shield: [900, 600, 700, 60], cmd: [1400, 1000, 600, 90] }[id] || [800, 800, 400, 40];
 return base.map(c => Math.round(c * k));
 }
-function resTime(id, lv) { return Math.round(90 * Math.pow(1.55, lv)); }
+function resTime(id, lv, s) {
+const base = 90 * Math.pow(1.55, lv);
+const lib = s ? Math.max(0.6, 1 - 0.04 * (roomLv(s, 'room_library') - 1)) : 1;
+return Math.round(base * lib);
+}
 function resReqMet(s, id) {
 const r = RESEARCH[id]; if (!r) return false;
 return r.req.every(q => { const [k, n] = q.split(':'); return resLevel(s, k) >= Number(n); });
@@ -458,7 +469,7 @@ function startResearch(s, id) {
 const chk = canResearch(s, id);
 if (!chk.ok) return chk;
 pay(s.res, chk.cost);
-const lv = resLevel(s, id), ms = resTime(id, lv) * 1000;
+const lv = resLevel(s, id), ms = resTime(id, lv, s) * 1000;
 s.rq = { id, start: Date.now(), end: Date.now() + ms, ms };
 return { ok: true, ms, cost: chk.cost };
 }
@@ -469,8 +480,10 @@ s.research[id] = resLevel(s, id) + 1;
 s.rq = null;
 return { id, level: s.research[id] };
 }
+const roomLv = (s, id) => (s.lv && s.lv[id]) || 1;
 const ecoMult = (s, res) => {
 let m = 1 + 0.03 * resLevel(s, 'econ');
+m *= 1 + 0.02 * (roomLv(s, 'room_throne') - 1);
 if (res === 'food') m *= 1 + 0.04 * resLevel(s, 'silo');
 return m;
 };
@@ -745,7 +758,8 @@ a.push(id); return { ok: true, on: true };
 function heroAtkBonus(s) {
 let n = 0;
 for (const id of activeHeroes(s)) { const h = heroOf(id); if (h) n += h.atk; }
-return Math.min(0.35, n / 12000);
+const hall = 1 + 0.05 * (roomLv(s, 'room_hall') - 1);
+return Math.min(0.35, (n / 12000) * hall);
 }
 function heroCapBonus(s) { return 25 * activeHeroes(s).length; }
 __reg['sim'].RATE=RATE;
@@ -770,6 +784,7 @@ __reg['sim'].RESEARCH=RESEARCH;
 __reg['sim'].RES_ORDER=RES_ORDER;
 __reg['sim'].resLevel=resLevel;
 __reg['sim'].resBusy=resBusy;
+__reg['sim'].roomLv=roomLv;
 __reg['sim'].ecoMult=ecoMult;
 __reg['sim'].buildMult=buildMult;
 __reg['sim'].capBonus=capBonus;
@@ -1493,7 +1508,7 @@ ${m.length ? m.map(card).join('') : `<div class="p1" style="margin-top:${u(20)}"
 function resSheet(id, st, chk) {
 const r = RESEARCH[id]; if (!r) return '';
 const lv = resLevel(st, id);
-const cost = resCost(id, lv), ms = resTime(id, lv) * 1000;
+const cost = resCost(id, lv), ms = resTime(id, lv, st) * 1000;
 const keys = ['food', 'wood', 'stone', 'gold'];
 const ICONK = { food: 'grain', wood: 'wood', stone: 'stone', gold: 'gold' };
 const busy = resBusy(st);
@@ -1975,7 +1990,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -2192,6 +2207,44 @@ ${shown.length ? shown.map(row).join('') : `<div class="p1"><div class="in" styl
 </div>
 `;
 }
+function castleScreen(st = null) {
+const rooms = ['room_throne', 'room_treasury', 'room_library', 'room_barracks', 'room_hall'];
+const effect = (id, lv) => {
+const k = lv - 1;
+if (id === 'room_throne') return k ? `إنتاج المملكة +${2 * k}٪` : 'لا زيادة بعد';
+if (id === 'room_treasury') return k ? `+${8 * k} ذهب كل يوم` : 'لا زيادة بعد';
+if (id === 'room_library') return k ? `مدة البحث −${Math.min(40, 4 * k)}٪` : 'لا تخفيض بعد';
+if (id === 'room_barracks') return k ? `سعة الجيش +${12 * k}` : 'لا زيادة بعد';
+if (id === 'room_hall') return k ? `أثر الأبطال +${5 * k}٪` : 'لا زيادة بعد';
+return '';
+};
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#201a14 0%,#1d1a17 40%,#120f0d 100%)"></div>
+<div class="abs" style="inset:0;background:radial-gradient(60% 30% at 50% 8%,rgba(214,169,90,.18),rgba(214,169,90,0) 70%)"></div>
+${heading('داخل القصر', { right: IC.build })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(236)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+${rooms.map(id => {
+const b = BUILD[id], lv = st ? (st.lv[id] || 1) : 1;
+const busy = st && st.queue.some(j => j.id === id);
+const cost = st ? costOf(id, lv) : null;
+const afford = st && cost ? canPay(st.res, cost) : false;
+return `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
+<b class="t5">${b.name}</b>
+<span class="t7" style="flex:0 0 auto;opacity:.85">المستوى ${lv}/${b.max}</span>
+</div>
+<span class="t7" style="opacity:.8">${b.desc}</span>
+<span class="t7" style="color:#E8B34A">${effect(id, lv)}</span>
+${busy ? `<span class="t7" style="opacity:.7">قيد الترقية</span>`
+: lv >= b.max ? `<span class="t7" style="opacity:.55">أقصى مستوى</span>`
+: `<div style="display:flex;align-items:center;gap:${u(12)}">
+<button class="p3 t6" data-up="${id}" style="width:${u(300)};height:${u(84)};${afford ? '' : 'opacity:.5'}">${afford ? 'ترقية' : 'الموارد لا تكفي'}</button>
+<span class="t7" style="opacity:.7">${cost.join(' · ')}</span>
+</div>`}
+</div></div>`;
+}).join('')}
+</div>`;
+}
 const GROWS = [
 { n: 'مهام المقاطعة', b: 3, k: 'scene', p: '30% 40%' },
 { n: 'حرب التحالف', b: 1, k: 'army', p: '48% 16%' },
@@ -2344,6 +2397,7 @@ __reg['screens'].formScreen=formScreen;
 __reg['screens'].defenceScreen=defenceScreen;
 __reg['screens'].questsScreen=questsScreen;
 __reg['screens'].heroesScreen=heroesScreen;
+__reg['screens'].castleScreen=castleScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
 __reg['screens'].Sound=Sound;
@@ -2352,7 +2406,7 @@ __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
 const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, Sound} = __reg['screens'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -2474,7 +2528,7 @@ function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -2523,7 +2577,7 @@ ${keys.map((k, i) => `
 <button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(120)};${afford && !busy ? '' : 'opacity:.5'}" data-up="${id}">
 ${busy ? 'قيد البناء' : afford ? 'ترقية إلى المستوى ' + (lv + 1) : 'الموارد لا تكفي'}
 </button>
-${id === 'qasr' ? tpBar(cards(st).teleport || 0) : ''}`;
+${id === 'qasr' ? `<button class="p4 t5" style="margin-top:${u(12)};width:100%;height:${u(120)}" data-act="castlein">ادخل القصر</button>` + tpBar(cards(st).teleport || 0) : ''}`;
 $('#sheet').classList.add('on');
 snd.open();
 }
@@ -2749,6 +2803,7 @@ if (a === 'form') { openPanel('form'); return; }
 if (a === 'watch') { openPanel('defence'); return; }
 if (a === 'quests') { openPanel('quests'); return; }
 if (a === 'stable') { openPanel('army'); return; }
+if (a === 'castlein') { $('#sheet').classList.remove('on'); openPanel('castle'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
