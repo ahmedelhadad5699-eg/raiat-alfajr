@@ -121,7 +121,9 @@ background:#0B1723;box-shadow:inset 0 0 0 calc(1.5 * var(--u)) rgba(214,178,94,.
 .ground{background:linear-gradient(180deg,#D9C49A,#CFB88E 40%,#B79E75 100%)}
 .ground:after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;
 background:linear-gradient(180deg,rgba(22,30,40,.42),rgba(22,30,40,0) 18%,rgba(22,30,40,0) 88%,rgba(18,26,34,.35))}
-.plotart.wip{opacity:.62;filter:saturate(.55) brightness(.9) drop-shadow(calc(5 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgba(44,26,8,.4))}
+.plotart.wip{opacity:.32;filter:saturate(.4) brightness(.85)}
+.plotscaf{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat;
+filter:drop-shadow(calc(5 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgba(44,26,8,.42))}
 .cbadge{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:calc(8 * var(--u));
 background:#192B3B;box-shadow:0 0 0 calc(3 * var(--u)) #2A1B0C,0 0 0 calc(6 * var(--u)) #D5A64B,0 0 0 calc(7.5 * var(--u)) rgba(36,34,31,.9)}
 .cbadge svg{width:100%;height:100%}
@@ -1103,6 +1105,7 @@ const rightPct = (1 - b.x1) * 100, botPct = (1 - b.y1) * 100;
 return `<div class="plot abs" style="left:${u(left)};top:${u(top)};width:${u(cw)};height:${u(cw)};z-index:${Math.round(gy)}">
 <div class="plotsh" style="left:50%;bottom:${botPct}%;width:${u(p.w * 0.92)};height:${u(p.w * 0.26)}"></div>
 <div class="plotart${job ? ' wip' : ''}" style="background-image:var(--art-b-${p.id})"></div>
+${job ? '<div class="plotscaf" style="background-image:var(--art-scaffold)"></div>' : ''}
 <button class="plotbtn abs" style="left:${b.x0 * 100}%;top:0;width:${visw * 100}%;height:${b.y1 * 100}%" data-plot="${p.id}" aria-label="${nm}"></button>
 ${job ? '' : `<div class="lvl" style="right:${rightPct + 4}%;bottom:${botPct + 2}%;width:${u(46)};height:${u(46)}">${lv}</div>`}
 ${job ? `<div class="cbar" style="left:50%;bottom:${botPct - 6}%;width:${u(210)};height:${u(22)}"><i data-pg="${job.start}|${job.end}"></i></div>
