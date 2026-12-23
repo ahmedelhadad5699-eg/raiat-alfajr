@@ -125,6 +125,15 @@ background:linear-gradient(180deg,rgba(22,30,40,.42),rgba(22,30,40,0) 18%,rgba(2
 .cbadge{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:calc(8 * var(--u));
 background:#192B3B;box-shadow:0 0 0 calc(3 * var(--u)) #2A1B0C,0 0 0 calc(6 * var(--u)) #D5A64B,0 0 0 calc(7.5 * var(--u)) rgba(36,34,31,.9)}
 .cbadge svg{width:100%;height:100%}
+.wmk{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:calc(4 * var(--u));
+background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+.wmkd{display:block;width:calc(26 * var(--u));height:calc(26 * var(--u));border-radius:50%;
+background:radial-gradient(circle at 34% 30%,#FFF2C8,#D5A64B 58%,#7A4E17);
+box-shadow:0 0 0 calc(3 * var(--u)) rgba(36,24,10,.85),0 0 calc(14 * var(--u)) rgba(255,214,120,.55)}
+.wmk.cap .wmkd{background:radial-gradient(circle at 34% 30%,#D8FBFA,#2FA9A4 58%,#0B5350)}
+.wmk.palace .wmkd{width:calc(34 * var(--u));height:calc(34 * var(--u));background:radial-gradient(circle at 34% 30%,#FFE7E0,#C0392B 58%,#5E1A12)}
+.wmkl{font-size:calc(22 * var(--u));font-weight:600;color:#F6E7C8;white-space:nowrap;
+text-shadow:0 calc(1.5 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.8)}
 </style>
 </head>
 <body>
@@ -170,9 +179,71 @@ lv: { qasr: 1, stables: 1, grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, ac
 troops: { lancer: 0, archer: 0, guardian: 0, mage: 0, sword: 0, banner: 0 },
 research: {},
 queue: [],
+own: {}, items: { teleport: 2 }, marches: [], castle: { x: 47, y: 52 }, palace: { holder: null, points: 0, weekEnds: 0 },
 savedAt: 0,
 };
 const CAP = lv => 8000 + lv * 4000;
+const WORLD = {
+cities: [
+{ id: 'c1', name: 'مدينة الرمل',   x: 24, y: 62, lv: 3, lord: 'اللورد سيف',   power: 1900, tax: 70 },
+{ id: 'c2', name: 'مدينة النخيل', x: 66, y: 68, lv: 4, lord: 'اللورد مازن',  power: 2600, tax: 90 },
+{ id: 'c3', name: 'مدينة الحجر',   x: 22, y: 82, lv: 2, lord: 'اللورد راشد',  power: 1400, tax: 55 },
+{ id: 'c4', name: 'مدينة البوادي', x: 66, y: 36, lv: 5, lord: 'اللورد كنان',  power: 3400, tax: 110 },
+],
+capitals: [
+{ id: 'k1', name: 'عاصمة الشمال', x: 30, y: 26, lv: 7, power: 5600, req: 4200 },
+{ id: 'k2', name: 'عاصمة الجنوب', x: 63, y: 88, lv: 7, power: 5600, req: 4200 },
+],
+palace: { id: 'palace', name: 'قصر المملكة', x: 55, y: 30, power: 9000, req: 8000 },
+};
+const palaceInfo = () => WORLD.palace;
+const findPlace = id =>
+WORLD.cities.find(c => c.id === id) || WORLD.capitals.find(c => c.id === id) || (id === 'palace' ? WORLD.palace : null);
+function own(s) { return s.own || (s.own = {}); }
+function cards(s) { return s.items || (s.items = { teleport: 2 }); }
+function marches(s) { return s.marches || (s.marches = []); }
+function canOccupy(s, id) {
+const c = WORLD.cities.find(x => x.id === id); if (!c) return { ok: false, why: 'مدينة غير معروفة' };
+if (own(s)[id]) return { ok: false, why: 'المدينة لك بالفعل' };
+if (power(s) < c.power) return { ok: false, why: 'قوتك ' + fmt(power(s)) + ' والمطلوب ' + fmt(c.power) };
+return { ok: true, why: '' };
+}
+function canTakeCapital(s, id) {
+const c = WORLD.capitals.find(x => x.id === id); if (!c) return { ok: false, why: 'عاصمة غير معروفة' };
+if (!s.alliance) return { ok: false, why: 'العواصم تحتاج تحالفاً — انضم لتحالف أولاً' };
+if (power(s) < c.req) return { ok: false, why: 'قوة التحالف المطلوبة ' + fmt(c.req) };
+return { ok: true, why: '' };
+}
+function palaceState(s) {
+const p = s.palace || (s.palace = { holder: null, points: 0, weekEnds: Date.now() + 7 * 864e5 });
+return p;
+}
+function palaceContest(s) {
+const p = palaceState(s);
+if (!s.alliance) return { ok: false, why: 'قصر المملكة للتحالفات — انضم لتحالف' };
+if (power(s) < WORLD.palace.req) return { ok: false, why: 'تحتاج ' + fmt(WORLD.palace.req) + ' نقطة تحالف' };
+p.holder = s.alliance; p.points = power(s);
+return { ok: true, why: '' };
+}
+function canTeleport(s) {
+if ((cards(s).teleport || 0) <= 0) return { ok: false, why: 'لا تملك بطاقة نقل — اشترها من المتجر' };
+if (marches(s).length) return { ok: false, why: 'فيه قوات بره — استنى ترجع الأول' };
+return { ok: true, why: '' };
+}
+function teleportTo(s, x, y) {
+const chk = canTeleport(s);
+if (!chk.ok) return chk;
+const taken = [...WORLD.cities, ...WORLD.capitals, WORLD.palace].some(p => Math.abs(p.x - x) < 5 && Math.abs(p.y - y) < 5);
+if (taken) return { ok: false, why: 'المكان مشغول — اختر مكاناً فاضياً' };
+cards(s).teleport -= 1;
+s.castle = { x, y };
+return { ok: true, why: '' };
+}
+function buyTeleport(s) {
+if (s.res.gold < 250) return { ok: false, why: 'تحتاج ٢٥٠ ذهب' };
+s.res.gold -= 250; cards(s).teleport = (cards(s).teleport || 0) + 1;
+return { ok: true, why: '' };
+}
 function newState() {
 return JSON.parse(JSON.stringify(START));
 }
@@ -281,6 +352,19 @@ return String(n);
 }
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
+__reg['sim'].WORLD=WORLD;
+__reg['sim'].palaceInfo=palaceInfo;
+__reg['sim'].findPlace=findPlace;
+__reg['sim'].own=own;
+__reg['sim'].cards=cards;
+__reg['sim'].marches=marches;
+__reg['sim'].canOccupy=canOccupy;
+__reg['sim'].canTakeCapital=canTakeCapital;
+__reg['sim'].palaceState=palaceState;
+__reg['sim'].palaceContest=palaceContest;
+__reg['sim'].canTeleport=canTeleport;
+__reg['sim'].teleportTo=teleportTo;
+__reg['sim'].buyTeleport=buyTeleport;
 __reg['sim'].newState=newState;
 __reg['sim'].load=load;
 __reg['sim'].save=save;
@@ -554,6 +638,7 @@ __reg['art'].openings=openings;
 })();
 __reg['ui']={};
 (()=>{const exports=__reg['ui'];
+const {WORLD} = __reg['sim'];
 const u = n => `calc(${n} * var(--u))`;
 const R = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)}`;
 const RB = (x, w, h, b) => `left:${u(x)};bottom:${u(b)};width:${u(w)};height:${u(h)}`;
@@ -755,6 +840,9 @@ return `
 <div class="abs" style="left:77.90%;width:11.16%;top:11.78%;height:1.20%;display:flex;align-items:center;justify-content:center">
 <span class="maplbl" style="font-size:calc(26 * var(--u))">التخوم</span>
 </div>
+${[...WORLD.cities.map(c => ({ ...c, k: 'city' })), ...WORLD.capitals.map(c => ({ ...c, k: 'cap' })), { ...WORLD.palace, k: 'palace' }]
+.map(p => `<button class="wmk ${p.k}" style="left:${p.x}%;top:${p.y}%" data-world="${p.k}:${p.id}">
+<i class="wmkd"></i><b class="wmkl">${p.name}</b></button>`).join('')}
 </div>
 </div>
 </div>
@@ -767,8 +855,51 @@ ${resourceBar({})}
 </div>
 </div></div>
 <div class="p2 abs ctr" style="${RB(180, 600, 72, 252)}"><b class="t8">K185: (1171, 561)</b></div>
+<div id="tpbar" class="p1 abs" style="display:none;${RB(180, 876, 150, 400)};z-index:9"><div class="in">
+<div class="row" style="height:100%;padding:0 ${u(16)};gap:${u(10)}">
+<span class="t7" style="opacity:.85">النقل إلى</span><b class="t7" dir="ltr" data-tplbl>50% , 50%</b>
+<button class="p4 t6" style="height:${u(84)};padding:0 ${u(22)}" data-tphere="1">نقل</button>
+<button class="p2 t6" style="height:${u(84)};padding:0 ${u(18)}" data-tpcancel="1">إلغاء</button>
+</div></div></div>
 <button class="p4 abs t5" style="${RB(792, 264, 72, 252)}" data-act="search">بحث</button>
 ${navBar('map')}`;
+}
+const fmt = n => { n = Math.floor(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : String(n); };
+const KIND = { city: 'مدينة', cap: 'عاصمة', palace: 'قصر المملكة' };
+function worldSheet(kind, p, st, chk, extra) {
+const mine = kind === 'city' && (st.own || {})[p.id];
+const head = kind === 'palace' ? 'قصر المملكة' : p.name;
+const rows = kind === 'palace'
+? [['الحالة', p.holder ? 'تحت سيطرة ' + p.holder : 'مفتوح للتنافس'], ['نقطة التحالف', fmt(p.points || 0)], ['المطلوب', fmt(WORLD.palace.req)], ['الموسم', 'ينتهي خلال ' + (p.weekEnds ? Math.max(0, Math.ceil((p.weekEnds - Date.now()) / 864e5)) : 7) + ' يوم']]
+: kind === 'cap'
+? [['المستوى', p.lv], ['حامية العاصمة', fmt(p.power)], ['قوة التحالف المطلوبة', fmt(p.req)], ['المالك', p.owner || 'لا أحد']]
+: [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(p.power)], ['الجزية', '+' + p.tax + ' ذهب/ساعة']];
+return `
+<div class="row" style="gap:${u(14)};align-items:flex-start">
+<div style="flex:1 1 auto;min-width:0">
+<b class="t2" style="display:block">${head}</b>
+<span class="t7" style="display:block;margin-top:${u(4)}">${KIND[kind]}${kind === 'city' && mine ? ' · تحت يدك' : ''}</span>
+</div>
+<button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
+<svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
+</button>
+</div>
+${rows.map(([k, v]) => `<div class="p2" style="margin-top:${u(10)};height:${u(78)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
+<span class="t7" style="opacity:.8">${k}</span><b class="t6">${v}</b></div></div>`).join('')}
+<button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(112)};${chk.ok ? '' : 'opacity:.5'}" data-${kind}="${p.id}">
+${kind === 'city' ? (mine ? 'مدينتك' : chk.ok ? 'احتلال المدينة' : chk.why) : kind === 'cap' ? (chk.ok ? 'هجوم التحالف' : chk.why) : (chk.ok ? 'منافسة على القصر' : chk.why)}
+</button>
+${extra || ''}`;
+}
+function tpBar(card) {
+return `<div class="p1" style="margin-top:${u(14)}"><div class="in">
+<div class="row" style="height:${u(96)};padding:0 ${u(16)};justify-content:space-between">
+<span class="t7" style="opacity:.85">بطاقات النقل</span><b class="t5">${card}</b>
+</div></div></div>
+<div class="row" style="gap:${u(12)};margin-top:${u(12)}">
+<button class="p3 t5" style="flex:1;height:${u(104)}" data-tp="1">نقل القلعة</button>
+<button class="p2 t5" style="flex:0 0 40%;height:${u(104)}" data-buycard="1">شراء ٢٥٠ ذهب</button>
+</div>`;
 }
 __reg['ui'].u=u;
 __reg['ui'].R=R;
@@ -781,6 +912,8 @@ __reg['ui'].resourceBar=resourceBar;
 __reg['ui'].queueStrip=queueStrip;
 __reg['ui'].cityScreen=cityScreen;
 __reg['ui'].mapScreen=mapScreen;
+__reg['ui'].worldSheet=worldSheet;
+__reg['ui'].tpBar=tpBar;
 })();
 __reg['world']={};
 (()=>{const exports=__reg['world'];
@@ -1406,11 +1539,12 @@ __reg['screens'].Sound=Sound;
 })();
 __reg['app']={};
 (()=>{const exports=__reg['app'];
-const {cityScreen, mapScreen, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE} = __reg['sim'];
+const {cityScreen, mapScreen, worldSheet, tpBar, u, R} = __reg['ui'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
+let tpMode = false, tpAt = { x: 50, y: 50 };
 const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : Math.round(n).toString();
 const WORLD = {
 home: { x: 520, y: 470 },
@@ -1563,7 +1697,17 @@ ${keys.map((k, i) => `
 </div>
 <button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(120)};${afford && !busy ? '' : 'opacity:.5'}" data-up="${id}">
 ${busy ? 'قيد البناء' : afford ? 'ترقية إلى المستوى ' + (lv + 1) : 'الموارد لا تكفي'}
-</button>`;
+</button>
+${id === 'qasr' ? tpBar(cards(st).teleport || 0) : ''}`;
+$('#sheet').classList.add('on');
+snd.open();
+}
+function openWorld(kind, id) {
+const p = kind === 'palace' ? palaceState(st) : findPlace(id);
+if (!p) return toast('مكان غير معروف');
+const src = kind === 'palace' ? palaceInfo() : p;
+const chk = kind === 'city' ? canOccupy(st, id) : kind === 'cap' ? canTakeCapital(st, id) : palaceContest(st);
+$('#sheet-in').innerHTML = worldSheet(kind, { ...src, ...(kind === 'palace' ? p : {}) }, st, chk);
 $('#sheet').classList.add('on');
 snd.open();
 }
@@ -1574,6 +1718,13 @@ clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 17
 function boot() {
 paintCity(); paintMap();
 setTimeout(() => needArt('city-art'), 60);
+document.addEventListener('click', e => {
+const wk = e.target.closest('[data-world]');
+if (!wk) return;
+const [k, id] = wk.dataset.world.split(':');
+openWorld(k, id);
+e.stopPropagation();
+}, true);
 document.body.addEventListener('click', e => {
 const close = e.target.closest('[data-close]');
 if (close) { closePanel(); $('#sheet').classList.remove('on'); return; }
@@ -1594,6 +1745,47 @@ const ch = e.target.closest('[data-champ]');
 if (ch) { champ = Number(ch.dataset.champ) || 0; openPanel('army'); return; }
 const q = e.target.closest('[data-qty]');
 if (q) { qty = Math.max(1, Math.min(500, qty + Number(q.dataset.qty) * 10)); const el = document.querySelector('[data-qty-val]'); if (el) el.textContent = qty; return; }
+const oc = e.target.closest('[data-city]');
+if (oc) {
+const r = canOccupy(st, oc.dataset.city);
+if (!r.ok) return toast(r.why);
+st.own[oc.dataset.city] = 'player'; save(st); $('#sheet').classList.remove('on');
+toast('المدينة بقت تحت يدك'); return;
+}
+const cp = e.target.closest('[data-cap]');
+if (cp) {
+const r = canTakeCapital(st, cp.dataset.cap);
+if (!r.ok) return toast(r.why);
+toast('هجوم التحالف بدأ على العاصمة'); return;
+}
+const pl = e.target.closest('[data-palace]');
+if (pl) {
+const r = palaceContest(st);
+if (!r.ok) return toast(r.why);
+save(st); $('#sheet').classList.remove('on');
+toast('أنت في المنافسة على قصر المملكة'); return;
+}
+const bc = e.target.closest('[data-buycard]');
+if (bc) {
+const r = buyTeleport(st);
+if (!r.ok) return toast(r.why);
+save(st); openSheet('qasr'); toast('اشتريت بطاقة نقل'); return;
+}
+const tp = e.target.closest('[data-tp]');
+if (tp) {
+const r = canTeleport(st);
+if (!r.ok) return toast(r.why);
+tpMode = true; $('#sheet').classList.remove('on'); go('map');
+toast('اضغط على مكان فاضي في الخريطة'); return;
+}
+const th = e.target.closest('[data-tphere]');
+if (th) {
+const r = teleportTo(st, tpAt.x, tpAt.y);
+if (!r.ok) return toast(r.why);
+tpMode = false; save(st); paintMap(); go('city'); toast('انتقلت القلعة'); return;
+}
+const tc = e.target.closest('[data-tpcancel]');
+if (tc) { tpMode = false; paintMap(); return; }
 const act = e.target.closest('[data-act]');
 if (act) {
 const a = act.dataset.act;
@@ -1609,6 +1801,23 @@ if (done.length) { save(st); paintCity(); done.forEach(j => toast('اكتمل: '
 else paintRes();
 }, 1000);
 window.addEventListener('beforeunload', () => save(st));
+document.addEventListener('click', e => {
+const wk = e.target.closest('[data-world]');
+if (wk) {
+const [k, id] = wk.dataset.world.split(':');
+openWorld(k, id);
+e.stopPropagation();
+return;
+}
+if (!tpMode) return;
+const layer = document.getElementById('map-layer');
+if (!layer || !layer.contains(e.target)) return;
+if (e.target.closest('[data-world]') || e.target.closest('[data-tphere]')) return;
+const r = layer.getBoundingClientRect();
+tpAt = { x: Math.round((e.clientX - r.left) / r.width * 100), y: Math.round((e.clientY - r.top) / r.height * 100) };
+const bar = document.getElementById('tpbar');
+if (bar) { bar.style.display = 'block'; bar.querySelector('[data-tplbl]').textContent = tpAt.x + '% , ' + tpAt.y + '%'; }
+});
 let last = performance.now();
 function loop(t) {
 const dt = Math.min(.05, (t - last) / 1000); last = t;
