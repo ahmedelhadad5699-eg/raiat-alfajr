@@ -99,6 +99,38 @@ border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:60;p
 .scroller{overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .scroller::-webkit-scrollbar{display:none}
 .mapart{background-image:var(--art-map);background-size:100% 100%;background-repeat:no-repeat}
+.maplbl{font-weight:600;line-height:1;color:#F6E7C8;white-space:nowrap;letter-spacing:0;
+text-shadow:0 calc(1.5 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.7),0 0 calc(6 * var(--u)) rgba(0,0,0,.35)}
+.plot{pointer-events:none}
+.plotart{position:absolute;inset:0;background-size:100% 100%;background-repeat:no-repeat;
+filter:drop-shadow(calc(5 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgba(44,26,8,.42))}
+.plotsh{position:absolute;transform:translate(-50%,50%);border-radius:50%;
+background:radial-gradient(closest-side,rgba(20,12,4,.62),rgba(20,12,4,.34) 52%,rgba(20,12,4,0) 100%);
+filter:blur(calc(2 * var(--u)))}
+.plotbtn{pointer-events:auto;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
+.plotbtn:active{background:radial-gradient(ellipse at 50% 80%,rgba(255,225,138,.16),transparent 70%)}
+.lvl{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+background:#192B3B;color:#FFD879;font-weight:600;line-height:1;font-size:calc(26 * var(--u));
+box-shadow:0 0 0 calc(3 * var(--u)) #2A1B0C,0 0 0 calc(6 * var(--u)) #D5A64B,
+0 0 0 calc(7.5 * var(--u)) rgba(36,34,31,.9),inset 0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(255,255,255,.16)}
+.cbar{position:absolute;transform:translateX(-50%);border-radius:calc(9 * var(--u));overflow:hidden;
+background:#0B1723;box-shadow:inset 0 0 0 calc(1.5 * var(--u)) rgba(214,178,94,.5)}
+.cbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0F7C78,#19B7B1)}
+.ground{background:
+repeating-linear-gradient(63.43deg, rgba(74,52,26,.11) 0 1.2px, rgba(0,0,0,0) 1.2px 56px),
+repeating-linear-gradient(116.57deg, rgba(74,52,26,.11) 0 1.2px, rgba(0,0,0,0) 1.2px 56px),
+radial-gradient(58% 34% at 50% 26%,rgba(255,240,208,.28),rgba(255,240,208,0) 70%),
+linear-gradient(180deg,#D3B98A,#C6AC7B 42%,#A98D5E 100%);
+-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,1) calc(96 * var(--u)));
+mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,1) calc(96 * var(--u)));
+box-shadow:inset 0 calc(30 * var(--u)) calc(46 * var(--u)) rgba(36,24,10,.42),
+inset 0 calc(-16 * var(--u)) calc(30 * var(--u)) rgba(36,24,10,.3)}
+.ground:after{content:'';position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;
+background:linear-gradient(180deg,rgba(22,30,40,.5),rgba(22,30,40,.12) 22%,rgba(22,30,40,0) 46%,rgba(22,30,40,.34) 86%,rgba(18,26,34,.72))}
+.plotart.wip{opacity:.62;filter:saturate(.55) brightness(.9) drop-shadow(calc(5 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgba(44,26,8,.4))}
+.cbadge{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:calc(8 * var(--u));
+background:#192B3B;box-shadow:0 0 0 calc(3 * var(--u)) #2A1B0C,0 0 0 calc(6 * var(--u)) #D5A64B,0 0 0 calc(7.5 * var(--u)) rgba(36,34,31,.9)}
+.cbadge svg{width:100%;height:100%}
 </style>
 </head>
 <body>
@@ -606,12 +638,46 @@ const SIDE_R = [
 { id: 'gifts', lb: 'الهدايا', ic: IC.gift, b: 6 },
 { id: 'campaign', lb: 'الحملة', ic: IC.march, b: 1 },
 ];
-const MARKERS = [
-{ x: 630, y: 890, id: 'grain' },
-{ x: 270, y: 1080, id: 'wood' },
-{ x: 765, y: 1120, id: 'stone' },
-{ x: 420, y: 1290, id: 'barracks' },
+const BB = {
+grain: { x0: 0.184, x1: 0.814, y1: 0.885 },
+wood: { x0: 0.145, x1: 0.855, y1: 0.885 },
+stone: { x0: 0.055, x1: 0.945, y1: 0.885 },
+gold: { x0: 0.055, x1: 0.945, y1: 0.885 },
+barracks: { x0: 0.094, x1: 0.904, y1: 0.885 },
+academy: { x0: 0.104, x1: 0.895, y1: 0.885 },
+warehouse: { x0: 0.084, x1: 0.916, y1: 0.885 },
+wall: { x0: 0.020, x1: 0.980, y1: 0.885 },
+watchtower: { x0: 0.365, x1: 0.635, y1: 0.885 },
+alliance: { x0: 0.094, x1: 0.904, y1: 0.885 },
+};
+const PLOTS = [
+{ id: 'watchtower', x: 168, y: 1010, w: 118 },
+{ id: 'academy',    x: 452, y: 1020, w: 320 },
+{ id: 'barracks',   x: 800, y: 1010, w: 318 },
+{ id: 'gold',       x: 224, y: 1252, w: 306 },
+{ id: 'stone',      x: 556, y: 1262, w: 316 },
+{ id: 'grain',      x: 862, y: 1252, w: 262 },
+{ id: 'wood',       x: 322, y: 1492, w: 288 },
+{ id: 'warehouse',  x: 690, y: 1496, w: 316 },
+{ id: 'alliance',   x: 214, y: 1738, w: 306 },
+{ id: 'wall',       x: 714, y: 1748, w: 430 },
 ];
+function plotEl(p, st) {
+const b = BB[p.id], visw = b.x1 - b.x0, cw = p.w / visw;
+const left = p.x - p.w / 2 - cw * b.x0, top = p.y - b.y1 * cw;
+const lv = (st.lv && st.lv[p.id]) || 1;
+const job = (st.queue || []).find(j => j.id === p.id);
+const nm = BUILDNAME[p.id] || p.id;
+const rightPct = (1 - b.x1) * 100, botPct = (1 - b.y1) * 100;
+return `<div class="plot abs" style="left:${u(left)};top:${u(top)};width:${u(cw)};height:${u(cw)};z-index:${Math.round(p.y)}">
+<div class="plotsh" style="left:50%;bottom:${botPct}%;width:${u(p.w * 0.92)};height:${u(p.w * 0.26)}"></div>
+<div class="plotart${job ? ' wip' : ''}" style="background-image:var(--art-b-${p.id})"></div>
+<button class="plotbtn abs" style="left:${b.x0 * 100}%;top:0;width:${visw * 100}%;height:${b.y1 * 100}%" data-plot="${p.id}" aria-label="${nm}"></button>
+${job ? '' : `<div class="lvl" style="right:${rightPct - 2}%;bottom:${botPct + 6}%;width:${u(56)};height:${u(56)}">${lv}</div>`}
+${job ? `<div class="cbar" style="left:50%;bottom:${botPct - 6}%;width:${u(210)};height:${u(22)}"><i data-pg="${job.start}|${job.end}"></i></div>
+<div class="cbadge" style="right:${rightPct - 2}%;bottom:${botPct + 6}%;width:${u(64)};height:${u(64)}">${IC.build}</div>` : ''}
+</div>`;
+}
 function queueStrip(st) {
 const q = (st.queue || []).slice(0, 2);
 if (!q.length) return '';
@@ -642,12 +708,13 @@ const BUILDNAME = { grain: 'مخزن الحبوب', wood: 'منشرة الخشب
 function cityScreen(st) {
 return `
 <div class="citybg"></div>
+<div class="ground abs" style="left:0;top:${u(640)};width:100vw;height:calc(100vh - ${u(600)})"></div>
 ${resourceBar(st)}
 ${SIDE_L.map((b, i) => `<button class="p5 abs" style="${R(24, 264 + i * 156, 144, 144)}" data-act="${b.id}">
 ${b.ic}<span class="lb6">${b.lb}</span></button>`).join('')}
 ${SIDE_R.map((b, i) => `<button class="p5 abs" style="${R(912, 264 + i * 156, 144, 144)}" data-act="${b.id}">
 ${b.b ? `<i class="bdg">${b.b}</i>` : ''}${b.ic}<span class="lb6">${b.lb}</span></button>`).join('')}
-${MARKERS.map(m => `<button class="p2 abs ctr" style="${R(m.x, m.y, 72, 54)};z-index:6" data-plot="${m.id}"><b class="t8">${(st.lv && st.lv[m.id]) || 1}</b></button>`).join('')}
+${PLOTS.map(p => plotEl(p, st)).join('')}
 ${queueStrip(st)}
 <button class="p5 abs" style="${RB(24, 144, 144, 264)}" data-go="map">${IC.map}</button>
 <div class="p1 abs" style="${RB(180, 876, 156, 264)}"><div class="in">
@@ -665,6 +732,12 @@ return `
 <div id="map-layer" style="position:absolute;left:0;top:0;width:100%;transform-origin:0 0;will-change:transform">
 <div style="position:relative;width:100%;padding-top:177.6%">
 <div class="mapart abs" style="left:0;top:0;width:100%;height:100%"></div>
+<div class="abs" style="left:43.91%;width:15.9%;top:42.64%;height:2.09%;display:flex;align-items:center;justify-content:center">
+<span class="maplbl" style="font-size:calc(32 * var(--u))">مدينتي</span>
+</div>
+<div class="abs" style="left:77.90%;width:11.16%;top:11.78%;height:1.20%;display:flex;align-items:center;justify-content:center">
+<span class="maplbl" style="font-size:calc(26 * var(--u))">التخوم</span>
+</div>
 </div>
 </div>
 </div>
@@ -1409,6 +1482,11 @@ const l = document.createElement('link');
 l.id = 'art4'; l.rel = 'stylesheet'; l.href = 'a4.css';
 document.head.appendChild(l);
 }
+if (name === 'city-art' && !document.getElementById('art5')) {
+const l = document.createElement('link');
+l.id = 'art5'; l.rel = 'stylesheet'; l.href = 'a5.css';
+document.head.appendChild(l);
+}
 if (name === 'army' && !document.getElementById('art3')) {
 const l = document.createElement('link');
 l.id = 'art3'; l.rel = 'stylesheet'; l.href = 'a3.css';
@@ -1475,6 +1553,7 @@ clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 17
 }
 function boot() {
 paintCity(); paintMap();
+setTimeout(() => needArt('city-art'), 60);
 document.body.addEventListener('click', e => {
 const close = e.target.closest('[data-close]');
 if (close) { closePanel(); $('#sheet').classList.remove('on'); return; }
