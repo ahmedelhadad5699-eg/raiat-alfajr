@@ -344,9 +344,9 @@ function rates(s) {
 const out = { food: 0, wood: 0, stone: 0, gold: 0 };
 for (const k in RATE) {
 if (k === 'trade') continue;
-out[k] += RATE[k].per * (s.lv[RATE[k].from] || 0);
+out[k] += RATE[k].per * (s.lv[RATE[k].from] || 0) * ecoMult(s, k);
 }
-out.gold += RATE.trade.per * (s.lv.market || 0);
+out.gold += RATE.trade.per * (s.lv.market || 0) * ecoMult(s, 'gold');
 return out;
 }
 function gateOf(s, id) {
@@ -368,6 +368,8 @@ const cap = CAP(s.lv.warehouse || 1);
 for (const k in r) {
 s.res[k] = Math.min(cap, s.res[k] + r[k] * dt / 60000);
 }
+const fin = finishResearch(s);
+if (fin) done.push({ id: 'res:' + fin.id, kind: 'research', level: fin.level });
 const now = Date.now();
 s.queue = s.queue.filter(j => {
 if (j.end <= now) {
@@ -387,7 +389,7 @@ if (s.queue.some(j => j.id === id)) return { ok: false, why: 'المبنى قي�
 if (s.queue.length >= 2) return { ok: false, why: 'قائمة البناء ممتلئة' };
 if (lv >= gateOf(s, id)) return { ok: false, why: id === 'qasr' ? 'القصر في أقصى مستواه' : 'رقّ القصر أولاً' };
 pay(s.res, cost);
-const ms = timeOf(id, lv) * 1000;
+const ms = Math.round(timeOf(id, lv) * 1000 * buildMult(s));
 const job = { id, kind, start: Date.now(), end: Date.now() + ms, cost };
 s.queue.push(job);
 return { ok: true, job, cost, ms };
@@ -415,7 +417,7 @@ banner:   { name: 'حاملو الراية', atk: 6,  def: 13, hp: 24, cost: [50
 };
 const COUNTER = { lancer: 'archer', archer: 'guardian', guardian: 'lancer' };
 function totalTroops(s) { let n = 0; for (const k in (s.troops || {})) n += s.troops[k] || 0; return n; }
-function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1); }
+function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1) + (capBonus ? capBonus(s) : 0); }
 function troopPower(t) { let n = 0; for (const k in t) n += (t[k] || 0) * TROOP[k].atk; return n; }
 function train(s, type, n) {
 const t = TROOP[type]; if (!t) return { ok: false, why: 'نوع غير معروف' };
@@ -443,13 +445,13 @@ return out;
 function setGarrison(s, id, t) { (kstate(s).gar || (kstate(s).gar = {}))[id] = t; }
 const sumT = t => { let n = 0; for (const k in t) n += t[k] || 0; return n; };
 const dominant = t => { let best = null, n = -1; for (const k in t) if ((t[k] || 0) > n) { n = t[k]; best = k; } return best; };
-function strike(t, foe, wallLv, attacking) {
+function strike(t, foe, wallLv, attacking, mult) {
 const dom = dominant(foe);
 let v = 0;
 for (const k in t) {
 const d = TROOP[k]; if (!d) continue;
 const bonus = COUNTER[k] && COUNTER[k] === dom ? 1.5 : 1;
-v += (t[k] || 0) * (attacking ? d.atk : d.def) * bonus;
+v += (t[k] || 0) * (attacking ? d.atk : d.def) * bonus * (mult ? mult(k) : 1);
 }
 return Math.round(v * (attacking ? 1 : 1 + 0.04 * (wallLv || 0)));
 }
@@ -465,14 +467,14 @@ out[k] = share; left -= share;
 return out;
 }
 const minus = (a, b) => { const o = {}; for (const k in a) o[k] = Math.max(0, (a[k] || 0) - (b[k] || 0)); return o; };
-function resolveBattle(attackers, defenders, wallLv) {
+function resolveBattle(attackers, defenders, wallLv, mult) {
 let A = { ...attackers }, D = { ...defenders };
 const a0 = sumT(A), d0 = sumT(D);
 const lostA = {}, lostD = {}, rounds = [];
 let broke = false;
 for (let r = 1; r <= 8; r++) {
 if (!sumT(A) || !sumT(D)) break;
-const sa = strike(A, D, 0, true), sd = strike(D, A, wallLv, false);
+const sa = strike(A, D, 0, true, mult), sd = strike(D, A, wallLv, false);
 const kd = Math.min(sumT(D), Math.round(sa / 24)), ka = Math.min(sumT(A), Math.round(sd / 24));
 const ld = spread(D, kd), la = spread(A, ka);
 for (const k in ld) { lostD[k] = (lostD[k] || 0) + ld[k]; }
@@ -515,7 +517,7 @@ continue;
 }
 const def = garrison(s, m.target.id);
 const wallLv = m.target.kind === 'city' ? 3 : m.target.kind === 'cap' ? 8 : 10;
-const b = resolveBattle(m.troops, def, wallLv);
+const b = resolveBattle(m.troops, def, wallLv, k => troopMult(s, k));
 const report = {
 id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99),
 ts: now, kind: 'battle', place: m.target.name, placeId: m.target.id, targetKind: m.target.kind,
@@ -544,6 +546,68 @@ return out;
 function mail(s) { return kstate(s).mail || (kstate(s).mail = []); }
 function unread(s) { return mail(s).filter(r => !r.read).length; }
 function readMail(s) { mail(s).forEach(r => { r.read = true; }); }
+const RESEARCH = {
+silo:   { name: 'مخازن الحبوب',  ic: 'silo',   max: 5, req: [],                 eff: 'food',   per: 0.04, desc: 'إنتاج الطعام +٤٪ لكل مستوى' },
+build:  { name: 'هندسة البناء',   ic: 'axe',    max: 5, req: [],                 eff: 'build',  per: 0.04, desc: 'مدة البناء −٤٪ لكل مستوى' },
+econ:   { name: 'اقتصاد المملكة', ic: 'scales', max: 5, req: ['silo:1', 'build:1'], eff: 'all',  per: 0.03, desc: 'إنتاج كل الموارد +٣٪ لكل مستوى' },
+horse:  { name: 'تدريب الفرسان',  ic: 'horse',  max: 5, req: ['econ:1'],          eff: 'lancer', per: 0.05, desc: 'هجوم الفرسان +٥٪ لكل مستوى' },
+shield: { name: 'دروع المشاة',    ic: 'wall',   max: 5, req: ['econ:1'],          eff: 'foot',   per: 0.05, desc: 'هجوم المشاة والحراس +٥٪ لكل مستوى' },
+cmd:    { name: 'قيادة الجيوش',   ic: 'banner', max: 5, req: ['horse:1', 'shield:1'], eff: 'cap', per: 8, desc: 'سعة الجيش +٨ لكل مستوى' },
+};
+const RES_ORDER = ['silo', 'build', 'econ', 'horse', 'shield', 'cmd'];
+const resLevel = (s, id) => (s.research && s.research[id]) || 0;
+const resBusy = s => (s.rq && s.rq.end > Date.now()) ? s.rq : null;
+function resCost(id, lv) {
+const k = Math.pow(1.6, lv);
+const base = { silo: [700, 300, 0, 25], build: [400, 700, 200, 25], econ: [900, 900, 300, 50], horse: [1100, 700, 400, 60], shield: [900, 600, 700, 60], cmd: [1400, 1000, 600, 90] }[id] || [800, 800, 400, 40];
+return base.map(c => Math.round(c * k));
+}
+function resTime(id, lv) { return Math.round(90 * Math.pow(1.55, lv)); }
+function resReqMet(s, id) {
+const r = RESEARCH[id]; if (!r) return false;
+return r.req.every(q => { const [k, n] = q.split(':'); return resLevel(s, k) >= Number(n); });
+}
+function canResearch(s, id) {
+const r = RESEARCH[id]; if (!r) return { ok: false, why: 'بحث غير معروف' };
+if (resLevel(s, id) >= r.max) return { ok: false, why: 'وصل لأقصى مستوى' };
+if (resBusy(s)) return { ok: false, why: 'الأكاديمية مشغولة ببحث آخر' };
+if (!resReqMet(s, id)) {
+const miss = r.req.filter(q => { const [k, n] = q.split(':'); return resLevel(s, k) < Number(n); })
+.map(q => RESEARCH[q.split(':')[0]].name + ' ' + q.split(':')[1]).join(' · ');
+return { ok: false, why: 'محتاج: ' + miss };
+}
+const cost = resCost(id, resLevel(s, id));
+if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
+return { ok: true, why: '', cost };
+}
+function startResearch(s, id) {
+const chk = canResearch(s, id);
+if (!chk.ok) return chk;
+pay(s.res, chk.cost);
+const lv = resLevel(s, id), ms = resTime(id, lv) * 1000;
+s.rq = { id, start: Date.now(), end: Date.now() + ms, ms };
+return { ok: true, ms, cost: chk.cost };
+}
+function finishResearch(s) {
+if (!s.rq || s.rq.end > Date.now()) return null;
+const id = s.rq.id;
+s.research[id] = resLevel(s, id) + 1;
+s.rq = null;
+return { id, level: s.research[id] };
+}
+const ecoMult = (s, res) => {
+let m = 1 + 0.03 * resLevel(s, 'econ');
+if (res === 'food') m *= 1 + 0.04 * resLevel(s, 'silo');
+return m;
+};
+const buildMult = s => Math.max(0.5, 1 - 0.04 * resLevel(s, 'build'));
+const capBonus = s => 8 * resLevel(s, 'cmd');
+function troopMult(s, type) {
+if (!s) return 1;
+if (type === 'lancer') return 1 + 0.05 * resLevel(s, 'horse');
+if (type === 'sword' || type === 'guardian') return 1 + 0.05 * resLevel(s, 'shield');
+return 1;
+}
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].KINGDOMS=KINGDOMS;
@@ -556,6 +620,13 @@ __reg['sim'].castleOf=castleOf;
 __reg['sim'].allianceOf=allianceOf;
 __reg['sim'].TROOP=TROOP;
 __reg['sim'].COUNTER=COUNTER;
+__reg['sim'].RESEARCH=RESEARCH;
+__reg['sim'].RES_ORDER=RES_ORDER;
+__reg['sim'].resLevel=resLevel;
+__reg['sim'].resBusy=resBusy;
+__reg['sim'].ecoMult=ecoMult;
+__reg['sim'].buildMult=buildMult;
+__reg['sim'].capBonus=capBonus;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -597,6 +668,13 @@ __reg['sim'].resolveMarches=resolveMarches;
 __reg['sim'].mail=mail;
 __reg['sim'].unread=unread;
 __reg['sim'].readMail=readMail;
+__reg['sim'].resCost=resCost;
+__reg['sim'].resTime=resTime;
+__reg['sim'].resReqMet=resReqMet;
+__reg['sim'].canResearch=canResearch;
+__reg['sim'].startResearch=startResearch;
+__reg['sim'].finishResearch=finishResearch;
+__reg['sim'].troopMult=troopMult;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -854,7 +932,7 @@ __reg['art'].openings=openings;
 })();
 __reg['ui']={};
 (()=>{const exports=__reg['ui'];
-const {worldOf, castleOf, own, mail, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds} = __reg['sim'];
+const {worldOf, castleOf, own, mail, RESEARCH, resLevel, resCost, resTime, canResearch, resBusy, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds} = __reg['sim'];
 const u = n => `calc(${n} * var(--u))`;
 const R = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)}`;
 const RB = (x, w, h, b) => `left:${u(x)};bottom:${u(b)};width:${u(w)};height:${u(h)}`;
@@ -1202,6 +1280,33 @@ ${heading('البريد')}
 ${m.length ? m.map(card).join('') : `<div class="p1" style="margin-top:${u(20)}"><div class="in"><div class="row" style="height:${u(160)};padding:0 ${u(18)}"><span class="t6" style="opacity:.8">لا رسائل جديدة. أول تقرير معركة هيظهر هنا بعد أول مسير.</span></div></div></div>`}
 </div>`;
 }
+function resSheet(id, st, chk) {
+const r = RESEARCH[id]; if (!r) return '';
+const lv = resLevel(st, id);
+const cost = resCost(id, lv), ms = resTime(id, lv) * 1000;
+const keys = ['food', 'wood', 'stone', 'gold'];
+const busy = resBusy(st);
+return `
+<div class="row" style="gap:${u(14)};align-items:flex-start">
+<div style="flex:1 1 auto;min-width:0">
+<b class="t2" style="display:block">${r.name}</b>
+<span class="t7" style="display:block;margin-top:${u(4)}">المستوى ${lv} من ${r.max} · ${r.desc}</span>
+</div>
+<button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
+<svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
+</button>
+</div>
+<p class="t7" style="margin:${u(12)} 0 ${u(12)};line-height:1.45;opacity:.85">${lv >= r.max ? 'وصل لأقصى مستوى.' : 'المستوى القادم: ' + r.desc.replace('لكل مستوى', 'للمستوى القادم')}</p>
+<div class="row" style="gap:${u(12)}">
+${keys.map((k, i) => `<div class="p2" style="flex:1;height:${u(96)}"><div class="row" style="height:100%;gap:${u(8)};padding:0 ${u(10)}">
+<span class="ico">${IC[k]}</span><b class="t4">${cost[i]}</b></div></div>`).join('')}
+</div>
+<div class="p2" style="margin-top:${u(12)};height:${u(84)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
+<span class="t7" style="opacity:.8">مدة البحث</span><span class="t6" dir="ltr">${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}</span></div></div>
+<button class="p3 t5" style="margin-top:${u(14)};width:100%;height:${u(112)};${chk.ok ? '' : 'opacity:.5'}" data-resgo="${id}">
+${lv >= r.max ? 'مكتمل' : busy ? (busy.id === id ? 'قيد البحث' : 'الأكاديمية مشغولة') : chk.ok ? 'ابدأ البحث' : chk.why}
+</button>`;
+}
 __reg['ui'].u=u;
 __reg['ui'].R=R;
 __reg['ui'].RB=RB;
@@ -1217,6 +1322,7 @@ __reg['ui'].worldSheet=worldSheet;
 __reg['ui'].tpBar=tpBar;
 __reg['ui'].marchSheet=marchSheet;
 __reg['ui'].mailScreen=mailScreen;
+__reg['ui'].resSheet=resSheet;
 })();
 __reg['world']={};
 (()=>{const exports=__reg['world'];
@@ -1658,7 +1764,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -1765,13 +1871,9 @@ ${r.b ? `<i class="bdg" style="left:${u(18)};top:${u(4)}">${r.b}</i>` : ''}
 </div>
 ${navBar('alliance')}`;
 }
-const NODES = [
-{ x: 168, y: 264, n: 'تخزين الحبوب', p: '3/5', ic: 'silo' },
-{ x: 696, y: 264, n: 'قطع الأخشاب', p: '2/5', ic: 'axe' },
-{ x: 432, y: 654, n: 'اقتصاد المملكة', p: '1/5', ic: 'scales' },
-{ x: 168, y: 1044, n: 'تدريب الفرسان', p: '0/5', ic: 'horse' },
-{ x: 696, y: 1044, n: 'دفاع الأسوار', p: '2/5', ic: 'wall' },
-{ x: 432, y: 1434, n: 'قيادة الجيوش', p: '0/5', ic: 'banner' },
+const POS = [
+{ x: 168, y: 264 }, { x: 696, y: 264 }, { x: 432, y: 654 },
+{ x: 168, y: 1044 }, { x: 696, y: 1044 }, { x: 432, y: 1434 },
 ];
 const CHAINS = [
 '276,588 276,624 540,624 540,654', '804,588 804,624 540,624',
@@ -1786,40 +1888,52 @@ horse: `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 1
 wall: `<path d="M20 78V46h12V34h12v12h8V34h12v12h12v32z" fill="#D8C5A1" stroke="#6B5A47" stroke-width="4"/><path d="M36 78V62h24v16" fill="#82705B" stroke="#4A3013" stroke-width="3"/>`,
 banner: `<path d="M32 80V20M48 80V28M64 80V24" stroke="#D5A64B" stroke-width="5" stroke-linecap="round"/><path d="M26 24h14v16H26z" fill="#B52D32" stroke="#795321" stroke-width="2"/><path d="M42 32h14v16H42z" fill="#174B83" stroke="#795321" stroke-width="2"/><path d="M58 28h14v16H58z" fill="#19B7B1" stroke="#795321" stroke-width="2"/>`,
 };
-function researchScreen() {
+function researchScreen(st) {
+const busy = st ? resBusy(st) : null;
+const nodes = RES_ORDER.map((id, i) => ({ id, ...RESEARCH[id], ...POS[i] }));
 return `
 <div class="abs" style="inset:0;background:
 radial-gradient(80% 50% at 50% 100%,#2a211c,transparent 60%),
 repeating-linear-gradient(45deg,#241d1a 0 2px,#211A19 2px 8px),
 #211A19"></div>
-${heading('أكاديمية المستوى ١٢', { right: IC.star8 })}
-<div class="abs" style="left:0;right:0;top:${u(216)};bottom:0">
+${heading('الأكاديمية', { right: IC.star8 })}
+<div class="abs" style="left:0;right:0;top:${u(216)};bottom:${u(150)}">
 <div class="abs" style="left:0;top:0;width:100%;height:100%;position:relative">
 <svg class="abs" viewBox="0 0 1080 1900" preserveAspectRatio="none" style="left:0;top:0;width:100%;height:100%;pointer-events:none">
 ${CHAINS.map(c => `<polyline points="${c}" fill="none" stroke="#795321" stroke-width="9" stroke-linecap="round" stroke-dasharray="12 6"/>`).join('')}
 ${CHAINS.map(c => `<polyline points="${c}" fill="none" stroke="#D5A64B" stroke-width="4" stroke-linecap="round" stroke-dasharray="12 6" opacity=".8"/>`).join('')}
 </svg>
-${NODES.map(n => {
-const [cur, max] = n.p.split('/').map(Number);
-const locked = cur === 0;
-return `<div class="abs" style="left:${(n.x / 1080) * 100}%;top:${(n.y / 1900) * 100}%;width:${u(216)};height:${u(216)};z-index:2">
-<div class="abs" style="inset:0;border-radius:50%;
-background:radial-gradient(60% 60% at 36% 26%,${locked ? '#3b3franchise' : '#2a5f8a'},#123 70%);
-background:radial-gradient(60% 60% at 36% 26%,${locked ? '#39414a' : '#1f4f7a'},#0e1c28 72%);
-border:${u(12)} solid #795321;
-box-shadow:0 0 0 ${u(6)} #D5A64B, inset 0 ${u(4)} ${u(14)} rgba(0,0,0,.8), inset 0 0 ${u(18)} rgba(255,225,138,.25);
+${nodes.map(n => {
+const cur = st ? resLevel(st, n.id) : 0;
+const maxed = cur >= n.max;
+const locked = st ? !canResearch(st, n.id).ok && !maxed : true;
+const doing = busy && busy.id === n.id;
+const fill = maxed ? 'radial-gradient(60% 60% at 36% 26%,#FFE9A8,#C79A3B 60%,#6B4310 80%)'
+: locked ? 'radial-gradient(60% 60% at 36% 26%,#39414a,#0e1c28 72%)'
+: 'radial-gradient(60% 60% at 36% 26%,#2a6f9e,#123048 72%)';
+return `<button class="abs" data-resn="${n.id}" aria-label="${n.name}" style="left:${(n.x / 1080) * 100}%;top:${(n.y / 1900) * 100}%;width:${u(216)};height:${u(300)};background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent">
+<div class="abs" style="left:0;top:0;width:${u(216)};height:${u(216)};border-radius:50%;
+background:${fill};
+border:${u(12)} solid ${maxed ? '#FFE18A' : '#795321'};
+box-shadow:0 0 0 ${u(6)} ${doing ? '#7BE3A2' : '#D5A64B'}, inset 0 ${u(4)} ${u(14)} rgba(0,0,0,.8), inset 0 0 ${u(18)} rgba(255,225,138,.25);
 ${locked ? 'filter:grayscale(.5) brightness(.8);' : ''}">
 <svg viewBox="0 0 96 96" style="position:absolute;left:50%;top:50%;width:${u(144)};height:${u(144)};transform:translate(-50%,-50%)">${NICON[n.ic]}</svg>
 </div>
-<div class="p2 abs ctr" style="left:${u(-72)};top:${u(216)};width:${u(360)};height:${u(84)}"><b class="t6">${n.n}</b></div>
+<div class="p2 abs ctr" style="left:${u(-72)};top:${u(216)};width:${u(360)};height:${u(84)}"><b class="t6">${n.name}</b></div>
 <div class="p7 abs" style="left:${u(-48)};top:${u(306)};width:${u(312)}">
-<b style="width:${(cur / max) * 100}%"></b>
-<span class="cap">${n.p}</span>
+<b style="width:${(cur / n.max) * 100}%"></b>
+<span class="cap">${cur}/${n.max}</span>
 </div>
-</div>`;
+</button>`;
 }).join('')}
 </div>
-</div>`;
+</div>
+<div class="p1 abs" style="left:${u(24)};right:${u(24)};bottom:${u(40)}"><div class="in">
+<div class="row" style="height:${u(104)};padding:0 ${u(16)};justify-content:space-between;gap:${u(10)}">
+<span class="t7" style="opacity:.85">${busy ? RESEARCH[busy.id].name + ' — مستوى ' + (resLevel(st, busy.id) + 1) : 'الأكاديمية جاهزة — اختر بحثاً'}</span>
+<b class="t6" ${busy ? `data-cd="${busy.end}"` : ''}>${busy ? '' : '—'}</b>
+</div>
+</div></div>`;
 }
 class Sound {
 constructor() { this.ctx = null; this.on = true; }
@@ -1847,8 +1961,8 @@ __reg['screens'].Sound=Sound;
 })();
 __reg['app']={};
 (()=>{const exports=__reg['app'];
-const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
+const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -1959,7 +2073,7 @@ document.head.appendChild(l);
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'alliance' ? allianceScreen() : name === 'mail' ? mailScreen(st) : researchScreen();
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'alliance' ? allianceScreen() : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -2101,6 +2215,20 @@ if (!r.ok) return toast(r.why);
 $('#sheet').classList.remove('on');
 openMarch('city', oc.dataset.city); return;
 }
+const rs = e.target.closest('[data-resn]');
+if (rs) {
+const id = rs.dataset.resn;
+$('#sheet-in').innerHTML = resSheet(id, st, canResearch(st, id));
+$('#sheet').classList.add('on'); snd.open(); return;
+}
+const rg = e.target.closest('[data-resgo]');
+if (rg) {
+const r = startResearch(st, rg.dataset.resgo);
+if (!r.ok) return toast(r.why);
+save(st); openPanel('research'); snd.build();
+toast('بدأ البحث — ' + fmtTime(r.ms));
+return;
+}
 const mt = e.target.closest('[data-mt]');
 if (mt) {
 const k = mt.dataset.mt, d = Number(mt.dataset.md) || 0;
@@ -2174,7 +2302,13 @@ return toast('قريباً');
 setInterval(() => {
 const done = tick(st, 1000);
 const fought = resolveMarches(st);
-if (done.length) { save(st); paintCity(); done.forEach(j => toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id))); }
+if (done.length) {
+save(st); paintCity();
+done.forEach(j => {
+if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); if ($('#panel').classList.contains('on')) openPanel('research'); }
+else toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id));
+});
+}
 else paintRes();
 if (fought.length) {
 save(st); paintBadge(); paintRes();
