@@ -735,47 +735,69 @@ ${f(-30, -34, 30)}${f(30, 34, -30)}${f(-16, -38, 40)}${f(16, 38, -40)}${f(0, 0, 
 }
 function cityGround(dh) {
 const W = 1080, T = 640;
-const merlons = [];
-for (let i = 0; i < 30; i++) {
-const t = Math.PI * (1.03 + i * (0.94 / 29));
-const cx = 540 + 505 * Math.cos(t), cy = 1215 + 360 * Math.sin(t);
-merlons.push(`<rect x="${(cx - 10).toFixed(1)}" y="${(cy - 22).toFixed(1)}" width="20" height="34" rx="5" fill="#DCCBA2"/>`);
-}
+const towers = [[540, 838], [1040, 1218], [540, 1598], [40, 1218]].map(([x, y]) =>
+`<g><ellipse cx="${x}" cy="${y}" rx="42" ry="28" fill="#7A6240" opacity=".55"/>
+<rect x="${x - 26}" y="${y - 62}" width="62" height="62" rx="9" fill="#D8C49B" stroke="#9C835B" stroke-width="3"/>
+<rect x="${x - 36}" y="${y - 74}" width="72" height="16" rx="5" fill="#E4D2AC" stroke="#9C835B" stroke-width="3"/>
+<rect x="${x - 9}" y="${y - 48}" width="18" height="26" rx="9" fill="#5C4526" opacity=".7"/></g>`).join('');
 const joints = [];
-for (let i = 1; i < 5; i++) {
-const t = i / 5, dy = 250 * t, dx = 300 * t;
-joints.push(`<path d="M${540 - dx} 1215 L540 ${1215 - dy}"/><path d="M540 ${1215 - dy} L${540 + dx} 1215"/><path d="M${540 + dx} 1215 L540 ${1215 + dy}"/><path d="M540 ${1215 + dy} L${540 - dx} 1215"/>`);
+for (let i = 1; i < 8; i++) {
+const x = 540 - 300 + i * 75;
+joints.push(`<path d="M${x} 990 L${x} 1440"/>`);
+}
+for (let i = 1; i < 4; i++) {
+const y = 990 + i * 78;
+joints.push(`<path d="M240 ${y} L840 ${y}"/>`);
 }
 return `<svg class="cground" viewBox="0 0 ${W} ${dh}" preserveAspectRatio="none" aria-hidden="true">
 <defs>
-<linearGradient id="gf" gradientUnits="userSpaceOnUse" x1="0" y1="${T}" x2="0" y2="${T + 170}"><stop offset="0" stop-color="#8FA05A" stop-opacity="0"/><stop offset="1" stop-color="#8FA05A"/></linearGradient>
-<linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="0" y1="${T + 170}" x2="0" y2="2400"><stop offset="0" stop-color="#8FA05A"/><stop offset=".5" stop-color="#7C8D4A"/><stop offset="1" stop-color="#5B6B36"/></linearGradient>
+<linearGradient id="gf" gradientUnits="userSpaceOnUse" x1="0" y1="${T}" x2="0" y2="${T + 190}"><stop offset="0" stop-color="#D9C49A" stop-opacity="0"/><stop offset="1" stop-color="#D9C49A"/></linearGradient>
+<linearGradient id="gr" gradientUnits="userSpaceOnUse" x1="0" y1="${T + 190}" x2="0" y2="2400"><stop offset="0" stop-color="#D6C097"/><stop offset=".45" stop-color="#C9B287"/><stop offset="1" stop-color="#B29A72"/></linearGradient>
+<linearGradient id="pz" gradientUnits="userSpaceOnUse" x1="0" y1="985" x2="0" y2="1445"><stop offset="0" stop-color="#EADFC2"/><stop offset="1" stop-color="#CFBE99"/></linearGradient>
+<linearGradient id="wl" gradientUnits="userSpaceOnUse" x1="0" y1="820" x2="0" y2="1620"><stop offset="0" stop-color="#EEDCB4"/><stop offset="1" stop-color="#A88F66"/></linearGradient>
 <linearGradient id="sh" gradientUnits="userSpaceOnUse" x1="0" y1="620" x2="0" y2="760"><stop offset="0" stop-color="#2A2416" stop-opacity=".3"/><stop offset="1" stop-color="#2A2416" stop-opacity="0"/></linearGradient>
-<linearGradient id="pz" gradientUnits="userSpaceOnUse" x1="0" y1="955" x2="0" y2="1475"><stop offset="0" stop-color="#E7DBBC"/><stop offset="1" stop-color="#C8B58C"/></linearGradient>
 </defs>
 <g transform="translate(0,${(T * (1 - GS)).toFixed(2)}) scale(1,${GS.toFixed(3)})">
-<rect x="0" y="${T}" width="${W}" height="170" fill="url(#gf)"/>
-<rect x="0" y="${T + 168}" width="${W}" height="2600" fill="url(#gr)"/>
+<rect x="0" y="${T}" width="${W}" height="190" fill="url(#gf)"/>
+<rect x="0" y="${T + 188}" width="${W}" height="2600" fill="url(#gr)"/>
 <rect x="0" y="${T - 30}" width="${W}" height="140" fill="url(#sh)"/>
-<ellipse cx="540" cy="1215" rx="540" ry="470" fill="#6C7C42" opacity=".45"/>
-<ellipse cx="540" cy="1215" rx="505" ry="360" fill="none" stroke="#6E5734" stroke-width="36" opacity=".45"/>
-<ellipse cx="540" cy="1215" rx="505" ry="360" fill="none" stroke="#C6B289" stroke-width="24"/>
-<ellipse cx="540" cy="1215" rx="481" ry="338" fill="none" stroke="#E6D7B0" stroke-width="3" opacity=".55"/>
-${merlons.join('')}
-<g fill="#C3AE83">
-<path d="M505 958 L575 958 L566 760 L514 760 Z"/>
-<path d="M852 1180 L852 1252 L1052 1244 L1052 1186 Z"/>
-<path d="M228 1180 L228 1252 L28 1244 L28 1186 Z"/>
-<path d="M505 1472 L575 1472 L568 1660 L512 1660 Z"/>
+<!-- dry grass only at the edges of the field -->
+<g fill="#8C9152" opacity=".38">
+<ellipse cx="120" cy="1500" rx="150" ry="70"/><ellipse cx="960" cy="1540" rx="170" ry="76"/>
+<ellipse cx="80" cy="900" rx="120" ry="60"/><ellipse cx="1010" cy="940" rx="110" ry="56"/>
+<ellipse cx="300" cy="1720" rx="220" ry="80"/><ellipse cx="800" cy="1740" rx="200" ry="76"/>
 </g>
-<path d="M540 955 L850 1215 L540 1475 L230 1215 Z" fill="url(#pz)" stroke="#9E8659" stroke-width="8"/>
-<path d="M540 982 L822 1215 L540 1448 L258 1215 Z" fill="none" stroke="#B9A57E" stroke-width="3" opacity=".85"/>
-<g stroke="#AE986E" stroke-width="2.6" opacity=".55" fill="none">${joints.join('')}</g>
-<circle cx="540" cy="1215" r="52" fill="#D8C9A6" stroke="#9E8659" stroke-width="6"/>
-<circle cx="540" cy="1215" r="30" fill="#AFC0C4" opacity=".9"/>
-<circle cx="540" cy="1215" r="15" fill="#DDE8E7"/>
-${palm(272, 1042, 1.5)}${palm(808, 1042, 1.5)}${palm(272, 1388, 1.5)}${palm(808, 1388, 1.5)}
-${palm(120, 1006, 1.2)}${palm(960, 1006, 1.2)}${palm(120, 1440, 1.2)}${palm(960, 1440, 1.2)}
+<!-- the wall: a real band of stone, thick enough to stand on -->
+<ellipse cx="540" cy="1218" rx="525" ry="390" fill="none" stroke="#7A6240" stroke-width="46" opacity=".35"/>
+<ellipse cx="540" cy="1218" rx="525" ry="390" fill="none" stroke="url(#wl)" stroke-width="42"/>
+<ellipse cx="540" cy="1218" rx="525" ry="390" fill="none" stroke="#6B5433" stroke-width="8" opacity=".45"/>
+<ellipse cx="540" cy="1218" rx="525" ry="390" fill="none" stroke="#8E7349" stroke-width="3" opacity=".55"/>
+<ellipse cx="540" cy="1218" rx="506" ry="372" fill="none" stroke="#F0E2BE" stroke-width="5" opacity=".7"/>
+<ellipse cx="540" cy="1218" rx="544" ry="408" fill="none" stroke="#8E7349" stroke-width="3" opacity=".45"/>
+${towers}
+<!-- roads: one cross, north gate to south gate, west gate to east gate -->
+<g fill="#CBB68C">
+<path d="M516 860 L564 860 L564 990 L516 990 Z"/><path d="M516 1340 L564 1340 L564 1580 L516 1580 Z"/>
+<path d="M40 1196 L1040 1196 L1040 1240 L40 1240 Z"/>
+</g>
+<g stroke="#B9A277" stroke-width="2.5" opacity=".6" fill="none">
+<path d="M516 860 L516 1580"/><path d="M564 860 L564 1580"/>
+<path d="M40 1196 L1040 1196"/><path d="M40 1240 L1040 1240"/>
+</g>
+<!-- the courtyard -->
+<rect x="240" y="985" width="600" height="360" rx="26" fill="url(#pz)" stroke="#9E8659" stroke-width="7"/>
+<rect x="258" y="1003" width="564" height="324" rx="18" fill="none" stroke="#B9A57E" stroke-width="3" opacity=".8"/>
+<g stroke="#B49E74" stroke-width="2.4" opacity=".45" fill="none">${joints.join('')}</g>
+<path d="M516 985 L564 985 L564 1345 L516 1345 Z" fill="#D3C29C" opacity=".85"/>
+<path d="M240 1196 L840 1196 L840 1240 L240 1240 Z" fill="#D3C29C" opacity=".85"/>
+<!-- the fountain: a stone basin with water -->
+<ellipse cx="540" cy="1306" rx="86" ry="52" fill="#8C7350" opacity=".3"/>
+<ellipse cx="540" cy="1298" rx="82" ry="50" fill="#DCCB9F" stroke="#9E8659" stroke-width="5"/>
+<ellipse cx="540" cy="1298" rx="62" ry="35" fill="#9FB6B8" stroke="#8C9EA0" stroke-width="3"/>
+<ellipse cx="540" cy="1295" rx="52" ry="28" fill="#BCD0D0"/>
+<ellipse cx="540" cy="1289" rx="26" ry="13" fill="#DCEAE9" opacity=".9"/>
+<rect x="533" y="1252" width="14" height="32" rx="6" fill="#D8C49B" stroke="#9E8659" stroke-width="3"/>
+${palm(150, 1040, 1.5)}${palm(930, 1040, 1.5)}${palm(150, 1400, 1.5)}${palm(930, 1400, 1.5)}
 </g>
 </svg>`;
 }
