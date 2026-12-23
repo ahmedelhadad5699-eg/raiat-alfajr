@@ -130,6 +130,10 @@ background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent}
 .wmkd{display:block;width:calc(26 * var(--u));height:calc(26 * var(--u));border-radius:50%;
 background:radial-gradient(circle at 34% 30%,#FFF2C8,#D5A64B 58%,#7A4E17);
 box-shadow:0 0 0 calc(3 * var(--u)) rgba(36,24,10,.85),0 0 calc(14 * var(--u)) rgba(255,214,120,.55)}
+.wmk.own .wmkd{background:radial-gradient(circle at 34% 30%,#FFFBE8,#E7B84B 52%,#6B4310);
+box-shadow:0 0 0 calc(3 * var(--u)) rgba(36,24,10,.9),0 0 0 calc(6 * var(--u)) #FFE18A,0 0 0 calc(8 * var(--u)) rgba(36,24,10,.8),0 0 calc(22 * var(--u)) rgba(255,224,138,.8)}
+.wmk.own .wmkl,.wmk.own:after{content:'';position:absolute;left:50%;top:calc(-14 * var(--u));transform:translateX(-50%);
+width:calc(10 * var(--u));height:calc(10 * var(--u));border-radius:50%;background:#7BE3A2;box-shadow:0 0 calc(10 * var(--u)) rgba(123,227,162,.9)}
 .wmk.cap .wmkd{background:radial-gradient(circle at 34% 30%,#D8FBFA,#2FA9A4 58%,#0B5350)}
 .wmk.palace .wmkd{width:calc(58 * var(--u));height:calc(58 * var(--u));
 background:radial-gradient(circle at 34% 28%,#FFF3DE,#C0392B 52%,#4A1109);
@@ -1058,7 +1062,7 @@ return `
 <div class="mapart abs" style="left:0;top:0;width:100%;height:100%"></div>
 ${PLATES.map(p => `<div class="abs" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;display:flex;align-items:center;justify-content:center">
 <span class="maplbl" style="font-size:calc(${p.fs} * var(--u))">${p.t}</span></div>`).join('')}
-${W.cities.map(c => `<button class="wmk city" style="left:${c.x}%;top:${c.y}%" data-world="city:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
+${W.cities.map(c => `<button class="wmk city${own(st)[c.id] ? ' own' : ''}" style="left:${c.x}%;top:${c.y}%" data-world="city:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
 ${W.capitals.map(c => `<button class="wmk cap" style="left:${c.x}%;top:${c.y}%" data-world="cap:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
 <div id="marchl" class="abs" style="left:0;top:0;width:100%;height:100%;pointer-events:none"></div>
 <button class="wpalace" style="left:${W.palace.x}%;top:${W.palace.y}%" data-world="palace:palace" aria-label="قصر المملكة">
