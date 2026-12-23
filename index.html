@@ -1572,15 +1572,15 @@ class WorldMap {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const i = y * S + x; const e = el[i], m = mo[i];
       let c0;
-      if (e < .13) c0 = [26, 58, 82];
-      else if (e < .21) c0 = [38, 82, 108];
-      else if (e < .28) c0 = [66, 118, 138];
-      else if (e < .33) c0 = [206, 190, 146];
-      else if (e < .40) c0 = m > .5 ? [122, 150, 88] : [138, 164, 96];
-      else if (e < .58) c0 = m > .55 ? [96, 128, 72] : [112, 146, 82];
-      else if (e < .72) c0 = m > .5 ? [118, 136, 76] : [132, 148, 84];
-      else if (e < .84) c0 = [142, 138, 108];
-      else c0 = [176, 174, 156];
+      if (e < .13) c0 = [30, 52, 60];
+      else if (e < .21) c0 = [40, 68, 76];
+      else if (e < .28) c0 = [58, 92, 98];
+      else if (e < .33) c0 = [186, 166, 124];
+      else if (e < .40) c0 = m > .5 ? [110, 118, 74] : [124, 130, 82];
+      else if (e < .58) c0 = m > .55 ? [94, 102, 62] : [108, 114, 70];
+      else if (e < .72) c0 = m > .5 ? [116, 110, 70] : [130, 122, 80];
+      else if (e < .84) c0 = [140, 126, 96];
+      else c0 = [160, 146, 116];
       const e2 = el[Math.min(S - 1, y + 1) * S + Math.min(S - 1, x + 1)];
       const k = Math.max(.80, Math.min(1.18, 1 + (e - e2) * 2.2));
       img.data[i * 4] = Math.min(255, c0[0] * k);
@@ -1612,7 +1612,7 @@ class WorldMap {
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
         ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
       };
-      draw(4.2, 'rgba(44,88,112,.75)'); draw(2.4, 'rgba(86,140,164,.85)'); draw(1.1, 'rgba(160,204,214,.6)');
+      draw(7.4, 'rgba(36,66,78,.8)'); draw(4.6, 'rgba(62,102,114,.9)'); draw(2.1, 'rgba(126,168,176,.75)');
     }
     // forest clusters
     for (let i = 0; i < 420; i++) {
@@ -1634,37 +1634,40 @@ class WorldMap {
     const peak = (x, y, hgt, wid) => {
       if (!isFinite(x)||!isFinite(y)||!isFinite(hgt)||!isFinite(wid)) return;
       ctx.beginPath(); ctx.ellipse(x + wid * .45, y + 3.4, wid * 1.2, 3.8, 0, 0, 7);
-      ctx.fillStyle = 'rgba(38,42,36,.28)'; ctx.fill();
+      ctx.fillStyle = 'rgba(30,32,26,.34)'; ctx.fill();
       const lit = ctx.createLinearGradient(x - wid, y - hgt, x, y + 3);
-      lit.addColorStop(0, '#d8d4c4'); lit.addColorStop(1, '#a9a493');
+      lit.addColorStop(0, '#b8ac92'); lit.addColorStop(1, '#8e8368');
       ctx.beginPath(); ctx.moveTo(x - wid, y + 3); ctx.lineTo(x, y - hgt); ctx.lineTo(x, y + 3); ctx.closePath();
       ctx.fillStyle = lit; ctx.fill();
       const shd = ctx.createLinearGradient(x, y - hgt, x + wid, y + 3);
-      shd.addColorStop(0, '#8b8778'); shd.addColorStop(1, '#5f5c50');
+      shd.addColorStop(0, '#6f6552'); shd.addColorStop(1, '#4a4335');
       ctx.beginPath(); ctx.moveTo(x, y - hgt); ctx.lineTo(x + wid, y + 3); ctx.lineTo(x, y + 3); ctx.closePath();
       ctx.fillStyle = shd; ctx.fill();
-      if (hgt > 26) {
-        ctx.beginPath(); ctx.moveTo(x - wid * .40, y - hgt * .54); ctx.lineTo(x, y - hgt); ctx.lineTo(x + wid * .28, y - hgt * .58); ctx.lineTo(x + wid * .05, y - hgt * .64); ctx.closePath();
-        ctx.fillStyle = 'rgba(248,250,248,.94)'; ctx.fill();
+      if (hgt > 50) {
+        ctx.beginPath(); ctx.moveTo(x - wid * .30, y - hgt * .74); ctx.lineTo(x, y - hgt); ctx.lineTo(x + wid * .20, y - hgt * .78); ctx.closePath();
+        ctx.fillStyle = 'rgba(198,188,164,.34)'; ctx.fill();
       }
       ctx.beginPath(); ctx.moveTo(x, y - hgt); ctx.lineTo(x - wid, y + 3);
       ctx.strokeStyle = 'rgba(252,250,244,.3)'; ctx.lineWidth = 1; ctx.stroke();
     };
     let ranges = 0;
-    for (let i = 0; i < 600 && ranges < 12; i++) {
+    for (let i = 0; i < 600 && ranges < 4; i++) {
       let x = r() * S, y = r() * S;
       const e0 = el[(y | 0) * S + (x | 0)];
-      if (e0 < .62) continue;
-      if (Math.hypot(x - this.st.home.x, y - this.st.home.y) < 120) continue;
+      if (e0 < .64) continue;
+      if (Math.hypot(x - this.st.home.x, y - this.st.home.y) < 140) continue;
       ranges++;
-      const ang = (r() - .5) * 1.1, n = 6 + Math.floor(r() * 4);
+      const ang = (r() - .5) * .9, n = 7 + Math.floor(r() * 3);
+      // base shadow under the whole range
+      ctx.beginPath(); ctx.ellipse(x + Math.cos(ang) * 60, y + Math.sin(ang) * 40 + 10, 96, 26, ang, 0, 7);
+      ctx.fillStyle = 'rgba(26,28,22,.20)'; ctx.fill();
       for (let j = 0; j < n; j++) {
-        const e = Math.max(.6, el[(y | 0) * S + (x | 0)] || e0);
-        const big = j === 0 ? 1.5 : 1;
-        const hh = (16 + (e - .60) * 110 + r() * 14) * big, ww = (8 + (e - .60) * 26 + r() * 4) * big;
+        const e = Math.max(.62, el[(y | 0) * S + (x | 0)] || e0);
+        const big = (j === Math.floor(n / 2) || j === 0) ? 1.35 : .85 + r() * .3;
+        const hh = (24 + (e - .60) * 120 + r() * 16) * big, ww = (11 + (e - .60) * 30 + r() * 5) * big;
         peak(x, y, hh, ww);
-        x += Math.cos(ang) * (ww * 1.7) + (r() - .5) * 8;
-        y += Math.sin(ang) * (ww * 1.0) + (r() - .5) * 7;
+        x += Math.cos(ang) * (ww * .78) + (r() - .5) * 5;
+        y += Math.sin(ang) * (ww * .5) + (r() - .5) * 4;
       }
     }
     // territories: soft tint + dashed border per site
@@ -1697,7 +1700,7 @@ class WorldMap {
         const j = ((y + dy) * S + (x + dx)) * 4;
         if (!(id.data[j + 2] > id.data[j] + 12)) nearLand++;
       }
-      if (nearLand >= 2) { out.data[i] = 128; out.data[i + 1] = 176; out.data[i + 2] = 178; }
+      if (nearLand >= 2) { out.data[i] = 108; out.data[i + 1] = 138; out.data[i + 2] = 136; }
       else if (nearLand === 1) { out.data[i] = Math.min(255, id.data[i] + 16); out.data[i + 1] = Math.min(255, id.data[i + 1] + 20); out.data[i + 2] = Math.min(255, id.data[i + 2] + 14); }
     }
     ctx.putImageData(out, 0, 0);
@@ -1760,7 +1763,7 @@ class WorldMap {
     ctx.restore();
     // tokens and labels in screen space so they stay legible at 390 wide
     for (const m of this.st.marches) this.token(ctx, m.from, '#c2452f', 'سيف', 46);
-    for (const s of this.st.sites) this.token(ctx, s, s.kind === 'camp' ? '#a8452f' : s.kind === 'ruin' ? '#8a7a5c' : '#4f7a63', '', 0);
+    for (const s of this.st.sites) this.landmark(ctx, s);
     this.homeCity(ctx);
     this.labels(ctx);
     this.compass(ctx);
@@ -1786,6 +1789,53 @@ class WorldMap {
       ctx.beginPath(); ctx.arc(0, -1.4, 3.2, 0, 7); ctx.fillStyle = 'rgba(244,232,200,.9)'; ctx.fill();
       ctx.beginPath(); ctx.moveTo(-4, 5); ctx.lineTo(4, 5); ctx.lineTo(2.4, 1.4); ctx.lineTo(-2.4, 1.4); ctx.closePath();
       ctx.fillStyle = 'rgba(244,232,200,.9)'; ctx.fill();
+    }
+    ctx.restore();
+  }
+  landmark(ctx, s) {
+    const [sx, sy] = this.worldToScreen(s.x, s.y);
+    if (sx < -40 || sy < -40 || sx > this.w + 40 || sy > this.h + 40) return;
+    const n = s.name || '';
+    ctx.save(); ctx.translate(sx, sy);
+    ctx.beginPath(); ctx.ellipse(0, 7, 15, 5, 0, 0, 7); ctx.fillStyle = 'rgba(24,26,20,.34)'; ctx.fill();
+    const stone = '#c2b190', stoneD = '#7e7154', wood = '#8a6a3e', cloth = '#b8503a';
+    if (n.includes('محجر')) {
+      ctx.strokeStyle = wood; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-8, 6); ctx.lineTo(-3, -12); ctx.moveTo(8, 6); ctx.lineTo(3, -12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-4.4, -12); ctx.lineTo(4.4, -12); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -15, 3.6, 0, 7); ctx.strokeStyle = stoneD; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-5, 6); ctx.lineTo(0, 1); ctx.lineTo(5, 6); ctx.closePath();
+      ctx.fillStyle = '#2c2a20'; ctx.fill();
+    } else if (n.includes('برج')) {
+      ctx.fillStyle = stone; ctx.fillRect(-5, -20, 10, 26);
+      ctx.fillStyle = stoneD; ctx.fillRect(1, -20, 4, 26);
+      ctx.fillStyle = stone; ctx.fillRect(-7, -24, 14, 5);
+      ctx.fillStyle = '#3a3527'; ctx.fillRect(-2, -14, 4, 6);
+    } else if (n.includes('أطلال')) {
+      for (const [bx, hh] of [[-9, 14], [-1, 19], [7, 11]]) {
+        ctx.fillStyle = stone; ctx.fillRect(bx, -hh + 6, 5.4, hh);
+        ctx.fillStyle = stoneD; ctx.fillRect(bx + 3.4, -hh + 6, 2, hh);
+        ctx.fillStyle = stone; ctx.fillRect(bx - 1, -hh + 4, 7.4, 3);
+      }
+    } else if (n.includes('ثكنة')) {
+      ctx.fillStyle = stone; ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-11, -6); ctx.lineTo(0, -12); ctx.lineTo(11, -6); ctx.lineTo(11, 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = stoneD; ctx.lineWidth = 1.6; ctx.stroke();
+      for (let i = -8; i <= 8; i += 4) ctx.fillRect(i, -7 - Math.abs(i) * .2, 2.4, 2.4);
+      ctx.fillStyle = cloth; ctx.fillRect(-1.4, -20, 2.8, 9);
+      ctx.beginPath(); ctx.moveTo(-1.4, -20); ctx.lineTo(7, -18); ctx.lineTo(6, -13.6); ctx.lineTo(-1.4, -15.4); ctx.closePath(); ctx.fill();
+    } else if (n.includes('خيام') || n.includes('معسكر')) {
+      ctx.fillStyle = '#d9c9a4';
+      ctx.beginPath(); ctx.moveTo(-12, 6); ctx.lineTo(-6, -10); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(2, 6); ctx.lineTo(8, -7); ctx.lineTo(13, 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#8c7c58'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 2, 3.2, 0, 7); ctx.fillStyle = '#e9a13c'; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 1, 5.4, 0, 7); ctx.fillStyle = 'rgba(233,161,60,.25)'; ctx.fill();
+    } else {
+      ctx.fillStyle = '#4f6a44';
+      for (const [tx, th] of [[-8, 12], [0, 17], [8, 11]]) {
+        ctx.beginPath(); ctx.moveTo(tx, 6); ctx.lineTo(tx + 4.4, 6 - th * .55); ctx.lineTo(tx + 8.8, 6); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#6a5433'; ctx.fillRect(-1.2, 0, 2.4, 7);
     }
     ctx.restore();
   }
@@ -1825,7 +1875,8 @@ class WorldMap {
     for (const s of this.st.sites) {
       const [sx, sy] = this.worldToScreen(s.x, s.y);
       if (sx < -40 || sy < -20 || sx > this.w + 40 || sy > this.h + 40) continue;
-      const lx = Math.max(54, Math.min(this.w - 54, sx));
+      const lw = ctx.measureText(s.name).width + 18;
+      const lx = Math.max(lw / 2 + 4, Math.min(this.w - lw / 2 - 4, sx));
       const w = ctx.measureText(s.name).width + 14;
       ctx.fillStyle = 'rgba(12,14,10,.6)';
       ctx.beginPath(); ctx.roundRect(lx - w / 2, sy + 16, w, 18, 6); ctx.fill();
