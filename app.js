@@ -664,6 +664,38 @@ return out;
 function attackLog(s, n) {
 return mail(s).filter(r => r.kind === 'counter' || (r.kind === 'battle' && own(s)[r.placeId] === 'player')).slice(0, n || 5);
 }
+const QUESTS = [
+{ id: 'builder', name: 'باني المدينة', desc: 'ارتقِ ستة مستويات في مباني مدينتك', need: 6,   of: 'build',    reward: [400, 300, 200, 40] },
+{ id: 'army',    name: 'جيشك الأول',   desc: 'درّب مئة مقاتل في جيشك',            need: 100, of: 'troops',   reward: [600, 400, 200, 30] },
+{ id: 'victory', name: 'أول نصر',      desc: 'انتصر في معركة واحدة',              need: 1,   of: 'wins',     reward: [300, 300, 200, 60] },
+{ id: 'land',    name: 'أرض تحت يدك',  desc: 'ثبّت مدينة واحدة تحت يدك',           need: 1,   of: 'held',     reward: [500, 400, 300, 80] },
+{ id: 'scholar', name: 'عالم',         desc: 'أنهِ ثلاثة مستويات بحث',             need: 3,   of: 'research', reward: [400, 400, 300, 50] },
+];
+function questState(s) {
+const k = kstate(s), pk = k.peaks || (k.peaks = {}), claimed = k.claimed || (k.claimed = {});
+const now = {
+build: Object.keys(s.lv || {}).reduce((n, id) => n + Math.max(0, (s.lv[id] || 1) - 1), 0),
+troops: totalTroops(s),
+wins: mail(s).filter(r => (r.kind === 'battle' || r.kind === 'rally') && r.win).length,
+held: heldCities(s).length,
+research: Object.keys(s.research || {}).reduce((n, id) => n + (s.research[id] || 0), 0),
+};
+for (const key in now) pk[key] = Math.max(pk[key] || 0, now[key]);
+return QUESTS.map(q => {
+const have = pk[q.of] || 0;
+return { ...q, have, prog: Math.min(have, q.need), done: have >= q.need, claimed: !!claimed[q.id] };
+});
+}
+function claimQuest(s, id) {
+const q = questState(s).find(x => x.id === id);
+if (!q) return { ok: false, why: 'مهمة غير معروفة' };
+if (q.claimed) return { ok: false, why: 'استلمت مكافأتها من قبل' };
+if (!q.done) return { ok: false, why: 'المهمة لم تكتمل بعد' };
+kstate(s).claimed[id] = true;
+const keys = ['food', 'wood', 'stone', 'gold'];
+for (let i = 0; i < 4; i++) s.res[keys[i]] = (s.res[keys[i]] || 0) + q.reward[i];
+return { ok: true, reward: q.reward };
+}
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].KINGDOMS=KINGDOMS;
@@ -700,6 +732,7 @@ __reg['sim'].HOUSE_NAMES=HOUSE_NAMES;
 __reg['sim'].HOLD_MS=HOLD_MS;
 __reg['sim'].COUNTER_DELAY=COUNTER_DELAY;
 __reg['sim'].PROTECT_MS=PROTECT_MS;
+__reg['sim'].QUESTS=QUESTS;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -770,6 +803,8 @@ __reg['sim'].setProtection=setProtection;
 __reg['sim'].wallBonus=wallBonus;
 __reg['sim'].heldCities=heldCities;
 __reg['sim'].attackLog=attackLog;
+__reg['sim'].questState=questState;
+__reg['sim'].claimQuest=claimQuest;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -1879,7 +1914,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -2014,6 +2049,26 @@ ${held.length ? held.map(c => card('مدينة تحت يدك: ' + c.name,
 ${attacks.length ? attacks.map(a => card((a.win ? 'صمدت ' : 'فقدت ') + a.place,
 `هجوم مضاد · قواتهم ${a.a0} · خسائرك ${Object.keys(a.enemyLost || {}).reduce((n, k) => n + (a.enemyLost[k] || 0), 0)}`)).join('')
 : card('سجل الهجمات', 'لا هجمات على مدنك حتى الآن')}
+</div>`;
+}
+function questsScreen(st = null) {
+const list = st ? questState(st) : [];
+const ICONK = { food: 'حبوب', wood: 'خشب', stone: 'حديد', gold: 'ذهب' };
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+${heading('المهام', { right: IC.quest })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+${list.map(q => `
+<div class="p1" style="position:relative;flex:0 0 auto;min-height:${u(200)};width:100%"><div class="in">
+<div class="abs" style="inset-inline-end:${u(24)};left:${u(24)};top:${u(16)};height:${u(52)}"><b class="t5">${q.name}</b></div>
+<div class="abs" style="inset-inline-end:${u(24)};left:${u(24)};top:${u(72)};height:${u(44)}"><span class="t7">${q.desc}</span></div>
+<div class="p7 abs" style="left:${u(24)};right:${u(24)};top:${u(124)}"><b style="width:${Math.round((q.prog / q.need) * 100)}%"></b><span class="cap">${q.prog}/${q.need}</span></div>
+<div class="abs" style="left:${u(24)};right:${u(24)};bottom:${u(14)};height:${u(56)}">
+${q.claimed ? `<span class="t7" style="opacity:.6">استلمت المكافأة</span>`
+: q.done ? `<button class="p3 t6" data-claim="${q.id}" style="width:${u(300)};height:${u(56)}">استلم ${q.reward[3]} ذهب</button>`
+: `<span class="t7" style="opacity:.7">المكافأة: ${q.reward[0]} حبوب · ${q.reward[1]} خشب · ${q.reward[2]} حديد · ${q.reward[3]} ذهب</span>`}
+</div>
+</div></div>`).join('')}
 </div>`;
 }
 const GROWS = [
@@ -2166,6 +2221,7 @@ __reg['screens'].CHAMPS=CHAMPS;
 __reg['screens'].armyScreen=armyScreen;
 __reg['screens'].formScreen=formScreen;
 __reg['screens'].defenceScreen=defenceScreen;
+__reg['screens'].questsScreen=questsScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
 __reg['screens'].Sound=Sound;
@@ -2173,8 +2229,8 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 };
@@ -2284,7 +2340,7 @@ document.head.appendChild(l);
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -2495,6 +2551,14 @@ const fb = e.target.closest('[data-form]');
 if (fb) { const r = setForm(st, fb.dataset.form); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
 const rb = e.target.closest('[data-rowset]');
 if (rb) { const [ln, rw] = rb.dataset.rowset.split(':'); const r = setRow(st, ln, rw); if (!r.ok) return toast(r.why); save(st); openPanel('form'); snd.tap(); return; }
+const cq = e.target.closest('[data-claim]');
+if (cq) {
+const r = claimQuest(st, cq.dataset.claim);
+if (!r.ok) return toast(r.why);
+save(st); paintRes(); openPanel('quests'); snd.build();
+toast('استلمت المكافأة');
+return;
+}
 const fd = e.target.closest('[data-found]');
 if (fd) {
 const [nm, tg] = fd.dataset.found.split('|');
@@ -2535,6 +2599,7 @@ toast('اختر مدينة على الخريطة'); return;
 }
 if (a === 'form') { openPanel('form'); return; }
 if (a === 'watch') { openPanel('defence'); return; }
+if (a === 'quests') { openPanel('quests'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
