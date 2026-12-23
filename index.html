@@ -167,7 +167,7 @@ const __reg={};
 __reg['sim']={};
 (()=>{const exports=__reg['sim'];
 const KEY = 'raiat.save';
-const V = 2;
+const V = 3;
 const RATE = {
 food: { per: 42, from: 'grain' },
 wood: { per: 36, from: 'wood' },
@@ -193,7 +193,9 @@ qasr:       { name: 'القصر',        cost: [520, 420, 380, 90],  time: 1200,
 const START = {
 res: { food: 4800, wood: 3200, stone: 1800, gold: 120 },
 lv: { qasr: 1, stables: 1, grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, academy: 1, warehouse: 1, wall: 1, watchtower: 1, alliance: 1, market: 1 },
-troops: { lancer: 0, archer: 0, guardian: 0, mage: 0, sword: 0, banner: 0 },
+troops: { foot: 0, horse: 0, archer: 0, chariot: 0, mage: 0 },
+tier: { foot: 1, horse: 1, archer: 1, chariot: 1 },
+form: { front: ['foot'], mid: ['horse'], back: ['archer'] },
 research: {},
 queue: [],
 kingdom: 'k1',
@@ -301,6 +303,25 @@ const out = { ...base, ...s };
 out.res = { ...base.res, ...(s.res || {}) };
 out.lv = { ...base.lv, ...(s.lv || {}) };
 out.troops = { ...base.troops, ...(s.troops || {}) };
+const T = s.troops || {};
+if (T.sword !== undefined || T.guardian !== undefined || T.banner !== undefined || T.lancer !== undefined) {
+out.troops = {
+foot: (T.sword || 0) + (T.guardian || 0) + (T.banner || 0),
+horse: T.lancer || 0, archer: T.archer || 0, chariot: 0, mage: T.mage || 0,
+};
+const g = out.kingdoms && out.kingdoms.k1 && out.kingdoms.k1.gar;
+if (g) for (const id in g) {
+const o = g[id] || {};
+g[id] = { foot: (o.sword || 0) + (o.guardian || 0) + (o.banner || 0), horse: o.lancer || 0, archer: o.archer || 0, chariot: 0 };
+}
+const ms = out.kingdoms && out.kingdoms.k1 && out.kingdoms.k1.marches;
+if (ms) for (const m of ms) {
+const o = m.troops || {};
+m.troops = { foot: (o.sword || 0) + (o.guardian || 0) + (o.banner || 0), horse: o.lancer || 0, archer: o.archer || 0, chariot: 0 };
+}
+}
+out.tier = { ...base.tier, ...(s.tier || {}) };
+out.form = s.form || base.form;
 out.queue = Array.isArray(s.queue) ? s.queue : [];
 out.kingdom = s.kingdom || 'k1';
 out.kingdoms = s.kingdoms && typeof s.kingdoms === 'object' ? s.kingdoms : {};
@@ -356,7 +377,7 @@ return Math.min(BUILD[id] ? BUILD[id].max : 10, s.lv.qasr || 1);
 function power(s) {
 let p = 0;
 for (const k in s.lv) p += s.lv[k] * 180;
-for (const k in s.troops) p += s.troops[k] * (k === 'mage' ? 26 : k === 'guardian' ? 22 : 20);
+for (const k in s.troops) p += s.troops[k] * (k === 'chariot' ? 30 : k === 'mage' ? 26 : k === 'foot' ? 22 : 20);
 for (const k in s.research) p += (s.research[k] || 0) * 60;
 return Math.round(p);
 }
@@ -408,14 +429,21 @@ if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K';
 return String(n);
 }
 const TROOP = {
-sword:    { name: 'مشاة',        atk: 12, def: 10, hp: 22, cost: [50, 25, 0, 1] },
-archer:   { name: 'رماة',        atk: 15, def: 6,  hp: 18, cost: [45, 35, 8, 1] },
-guardian: { name: 'حراس',        atk: 8,  def: 17, hp: 30, cost: [60, 30, 15, 2] },
-lancer:   { name: 'فرسان',       atk: 18, def: 9,  hp: 26, cost: [80, 50, 15, 3] },
-mage:     { name: 'سحرة',        atk: 20, def: 5,  hp: 16, cost: [70, 60, 25, 4] },
-banner:   { name: 'حاملو الراية', atk: 6,  def: 13, hp: 24, cost: [50, 40, 8, 2] },
+foot:    { name: 'مشاة',         atk: 12, def: 13, hp: 24, cost: [50, 25, 0, 1] },
+horse:   { name: 'فرسان',        atk: 18, def: 9,  hp: 26, cost: [80, 50, 15, 3] },
+archer:  { name: 'رماة',         atk: 15, def: 6,  hp: 18, cost: [45, 35, 8, 1] },
+chariot: { name: 'عجلات حربية',  atk: 22, def: 11, hp: 40, cost: [120, 90, 40, 6] },
+mage:    { name: 'سحرة',         atk: 20, def: 5,  hp: 16, cost: [70, 60, 25, 4] },
 };
-const COUNTER = { lancer: 'archer', archer: 'guardian', guardian: 'lancer' };
+const LINES = ['foot', 'horse', 'archer', 'chariot'];
+const SPECIAL = 'mage';
+const COUNTER = { horse: 'archer', archer: 'foot', foot: 'horse', chariot: 'foot' };
+const TIER_ATK = 0.18, TIER_DEF = 0.14, TIER_HP = 0.2;
+const lineTier = (s, line) => (s.tier && s.tier[line]) || 1;
+function tierStats(s, line) {
+const t = TROOP[line]; const k = lineTier(s, line) - 1;
+return { atk: t.atk * (1 + TIER_ATK * k), def: t.def * (1 + TIER_DEF * k), hp: t.hp * (1 + TIER_HP * k) };
+}
 function totalTroops(s) { let n = 0; for (const k in (s.troops || {})) n += s.troops[k] || 0; return n; }
 function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1) + (capBonus ? capBonus(s) : 0); }
 function troopPower(t) { let n = 0; for (const k in t) n += (t[k] || 0) * TROOP[k].atk; return n; }
@@ -437,7 +465,7 @@ if (g[id]) return g[id];
 const p = findPlace(s, id);
 if (!p) return {};
 const units = Math.round((p.power || 0) / 26);
-const mix = { sword: .4, archer: .3, guardian: .2, lancer: .1 };
+const mix = { foot: .5, archer: .25, horse: .2, chariot: .05 };
 const out = {};
 for (const k in mix) out[k] = Math.round(units * mix[k]);
 return out;
@@ -445,13 +473,14 @@ return out;
 function setGarrison(s, id, t) { (kstate(s).gar || (kstate(s).gar = {}))[id] = t; }
 const sumT = t => { let n = 0; for (const k in t) n += t[k] || 0; return n; };
 const dominant = t => { let best = null, n = -1; for (const k in t) if ((t[k] || 0) > n) { n = t[k]; best = k; } return best; };
-function strike(t, foe, wallLv, attacking, mult) {
+function strike(t, foe, wallLv, attacking, mult, st) {
 const dom = dominant(foe);
 let v = 0;
 for (const k in t) {
 const d = TROOP[k]; if (!d) continue;
+const st2 = st ? tierStats(st, k) : d;
 const bonus = COUNTER[k] && COUNTER[k] === dom ? 1.5 : 1;
-v += (t[k] || 0) * (attacking ? d.atk : d.def) * bonus * (mult ? mult(k) : 1);
+v += (t[k] || 0) * (attacking ? st2.atk : st2.def) * bonus * (mult ? mult(k) : 1);
 }
 return Math.round(v * (attacking ? 1 : 1 + 0.04 * (wallLv || 0)));
 }
@@ -467,14 +496,14 @@ out[k] = share; left -= share;
 return out;
 }
 const minus = (a, b) => { const o = {}; for (const k in a) o[k] = Math.max(0, (a[k] || 0) - (b[k] || 0)); return o; };
-function resolveBattle(attackers, defenders, wallLv, mult) {
+function resolveBattle(attackers, defenders, wallLv, mult, st) {
 let A = { ...attackers }, D = { ...defenders };
 const a0 = sumT(A), d0 = sumT(D);
 const lostA = {}, lostD = {}, rounds = [];
 let broke = false;
 for (let r = 1; r <= 8; r++) {
 if (!sumT(A) || !sumT(D)) break;
-const sa = strike(A, D, 0, true, mult), sd = strike(D, A, wallLv, false);
+const sa = strike(A, D, 0, true, mult, st), sd = strike(D, A, wallLv, false);
 const kd = Math.min(sumT(D), Math.round(sa / 24)), ka = Math.min(sumT(A), Math.round(sd / 24));
 const ld = spread(D, kd), la = spread(A, ka);
 for (const k in ld) { lostD[k] = (lostD[k] || 0) + ld[k]; }
@@ -517,7 +546,7 @@ continue;
 }
 const def = garrison(s, m.target.id);
 const wallLv = m.target.kind === 'city' ? 3 : m.target.kind === 'cap' ? 8 : 10;
-const b = resolveBattle(m.troops, def, wallLv, k => troopMult(s, k));
+const b = resolveBattle(m.troops, def, wallLv, k => troopMult(s, k), s);
 const report = {
 id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99),
 ts: now, kind: 'battle', place: m.target.name, placeId: m.target.id, targetKind: m.target.kind,
@@ -604,8 +633,8 @@ const buildMult = s => Math.max(0.5, 1 - 0.04 * resLevel(s, 'build'));
 const capBonus = s => 8 * resLevel(s, 'cmd');
 function troopMult(s, type) {
 if (!s) return 1;
-if (type === 'lancer') return 1 + 0.05 * resLevel(s, 'horse');
-if (type === 'sword' || type === 'guardian') return 1 + 0.05 * resLevel(s, 'shield');
+if (type === 'horse' || type === 'chariot') return 1 + 0.05 * resLevel(s, 'horse');
+if (type === 'foot') return 1 + 0.05 * resLevel(s, 'shield');
 return 1;
 }
 __reg['sim'].RATE=RATE;
@@ -619,7 +648,13 @@ __reg['sim'].findPlace=findPlace;
 __reg['sim'].castleOf=castleOf;
 __reg['sim'].allianceOf=allianceOf;
 __reg['sim'].TROOP=TROOP;
+__reg['sim'].LINES=LINES;
+__reg['sim'].SPECIAL=SPECIAL;
 __reg['sim'].COUNTER=COUNTER;
+__reg['sim'].TIER_ATK=TIER_ATK;
+__reg['sim'].TIER_DEF=TIER_DEF;
+__reg['sim'].TIER_HP=TIER_HP;
+__reg['sim'].lineTier=lineTier;
 __reg['sim'].RESEARCH=RESEARCH;
 __reg['sim'].RES_ORDER=RES_ORDER;
 __reg['sim'].resLevel=resLevel;
@@ -654,6 +689,7 @@ __reg['sim'].enqueue=enqueue;
 __reg['sim'].msLeft=msLeft;
 __reg['sim'].fmtTime=fmtTime;
 __reg['sim'].fmt=fmt;
+__reg['sim'].tierStats=tierStats;
 __reg['sim'].totalTroops=totalTroops;
 __reg['sim'].armyCap=armyCap;
 __reg['sim'].troopPower=troopPower;
@@ -1253,7 +1289,7 @@ return `
 <span class="t7" style="opacity:.8">هجومك مقابل دفاعهم</span><b class="t6" dir="ltr">${strikeOf(sent, def)} / ${defOf(def, wall)}</b></div></div>
 ${empty ? `<div class="p1" style="margin-top:${u(14)}"><div class="in"><div class="row" style="height:${u(120)};padding:0 ${u(16)}"><span class="t7" style="opacity:.85">مفيش قوات في المدينة — درّب من شاشة الأبطال الأول.</span></div></div></div>`
 : `<div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(8)} ${u(4)}">${rows}</div></div>`}
-<div class="t7" style="margin-top:${u(10)};opacity:.7;line-height:1.45;text-align:start">الرماح تغلب الرماة · الرماة تغلب الحراس · الحراس تغلب الرماح (+٥٠٪ هجوم)</div>
+<div class="t7" style="margin-top:${u(10)};opacity:.7;line-height:1.45;text-align:start">الفرسان تغلب الرماة · الرماة تغلب المشاة · المشاة تغلب الفرسان · العجلات الحربية تهدم المشاة (+٥٠٪ هجوم)</div>
 <div class="row" style="gap:${u(12)};margin-top:${u(14)}">
 <button class="p2 t6" style="flex:0 0 32%;height:${u(104)}" data-mall="1">الكل</button>
 <button class="p3 t5" style="flex:1;height:${u(104)};${n && !empty ? '' : 'opacity:.5'}" data-mgo="1">أرسل المسير (${n})</button>
@@ -1781,10 +1817,10 @@ const CHAMPS = [
 { n: 'سيف الفجر', t: 'السيف', d: 'الهجوم 1,320 · الدفاع 870' },
 { n: 'حامل الراية', t: 'الراية', d: 'الهجوم 980 · الدفاع 1,140' },
 ];
-const TYPE = ['lancer', 'archer', 'guardian', 'mage', 'sword', 'banner'];
+const TYPE = ['horse', 'archer', 'foot', 'mage', 'chariot', 'foot'];
 function armyScreen(ci = 0, st = null) {
 const c = CHAMPS[ci] || CHAMPS[0];
-const tk = TYPE[ci] || 'lancer', tp = TROOP[tk] || TROOP.lancer;
+const tk = TYPE[ci] || 'foot', tp = TROOP[tk] || TROOP.foot;
 const have = st ? (st.troops[tk] || 0) : 0, tot = st ? totalTroops(st) : 0, cap = st ? armyCap(st) : 0;
 const lvS = st ? (st.lv.stables || 1) : 1;
 const stat = (y, lb, val) => `
@@ -1990,7 +2026,7 @@ gold: '<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="30" fill="#D5A64B" st
 };
 let world = null, screen = 'city', snd = new Sound(), qty = 100, champ = 0;
 let marchMode = false, marchTarget = null, pick = {};
-const TYPE = ['lancer', 'archer', 'guardian', 'mage', 'sword', 'banner'];
+const TYPE = ['horse', 'archer', 'foot', 'mage', 'chariot', 'foot'];
 function paintRes() {
 const map = { food: fmt(st.res.food), wood: fmt(st.res.wood), stone: fmt(st.res.stone), gold: fmt(st.res.gold), power: fmt(power(st)) };
 document.querySelectorAll('[data-res]').forEach(el => { const v = map[el.dataset.res]; if (v) el.textContent = v; });
@@ -2285,10 +2321,10 @@ const act = e.target.closest('[data-act]');
 if (act) {
 const a = act.dataset.act;
 if (a === 'train') {
-const r = train(st, TYPE[champ] || 'lancer', qty);
+const r = train(st, TYPE[champ] || 'foot', qty);
 if (!r.ok) return toast(r.why);
 save(st); openPanel('army'); paintRes(); snd.build();
-toast('اتدرّب ' + r.n + ' ' + TROOP[TYPE[champ] || 'lancer'].name);
+toast('اتدرّب ' + r.n + ' ' + TROOP[TYPE[champ] || 'foot'].name);
 return;
 }
 if (a === 'march') {
