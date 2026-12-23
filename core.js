@@ -156,8 +156,8 @@ function teleportTo(s, x, y) {
   return { ok: true, why: '' };
 }
 function buyTeleport(s) {
-  if (s.res.gold < 250) return { ok: false, why: 'تحتاج ٢٥٠ ذهب' };
-  s.res.gold -= 250; cards(s).teleport = (cards(s).teleport || 0) + 1;
+  if (s.res.gold < 90) return { ok: false, why: 'تحتاج ٩٠ ذهب' };
+  s.res.gold -= 90; cards(s).teleport = (cards(s).teleport || 0) + 1;
   return { ok: true, why: '' };
 }
 
@@ -1103,10 +1103,10 @@ function claimEvent(s, tierId) {
    buy power: convenience and time, paid in gold the kingdom produces. */
 const BOOST_MS = 2 * 3600 * 1000;
 const STORE = [
-  { id: 'speed',   name: 'تسريع البناء',   desc: 'ينهي كل ما في قائمة البناء أو البحث الآن', gold: 400 },
+  { id: 'card',    name: 'بطاقة نقل',      desc: 'نقلة واحدة للقلعة إلى أي مكان على الخريطة',  gold: 90 },
+  { id: 'protect', name: 'حماية نصف ساعة', desc: 'لا هجوم مضاد عليك وأنت تأخذ مدينة',          gold: 150 },
   { id: 'boost',   name: 'تعزيز الإنتاج',  desc: 'يزيد إنتاج كل الموارد ٢٥٪ لمدة ساعتين',     gold: 250 },
-  { id: 'protect', name: 'حماية نصف ساعة', desc: 'لا هجوم مضاد عليك وأنت تأخذ مدينة',          gold: 300 },
-  { id: 'card',    name: 'بطاقة نقل',      desc: 'نقلة واحدة للقلعة إلى أي مكان على الخريطة',  gold: 250 },
+  { id: 'speed',   name: 'تسريع البناء',   desc: 'ينهي كل ما في قائمة البناء أو البحث الآن', gold: 400 },
 ];
 function boostLeft(s) { const b = kstate(s).boost; return b ? Math.max(0, b - Date.now()) : 0; }
 function buyStore(s, id) {
