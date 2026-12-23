@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -295,6 +295,35 @@ ${got ? `<span class="t7" style="opacity:.55">استلمت</span>`
 </div></div>
 </div>`;
 }
+function storeScreen(st = null) {
+const gold = st ? Math.floor(st.res.gold || 0) : 0;
+const bl = st ? boostLeft(st) : 0;
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1d2230 0%,#20232a 40%,#141110 100%)"></div>
+${heading('المتجر', { right: IC.items })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(236)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(18)};display:flex;align-items:center;justify-content:space-between">
+<span class="t7" style="opacity:.8">ذهبك</span>
+<b class="t4">${gold.toLocaleString('en-US')}</b>
+</div></div>
+${STORE.map(it => {
+const afford = gold >= it.gold;
+const busy = (it.id === 'boost' && bl > 0);
+return `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
+<b class="t5">${it.name}</b>
+<span class="t7" style="flex:0 0 auto;color:#E8B34A">${it.gold} ذهب</span>
+</div>
+<span class="t7" style="opacity:.8">${it.desc}</span>
+${busy ? `<span class="t7" style="opacity:.7">شغال · يتبقى ${fmtTime(bl)}</span>`
+: `<button class="${afford ? 'p3' : 'p2'} t6" data-buy="${it.id}" style="width:${u(300)};height:${u(84)};${afford ? '' : 'opacity:.5'}">${afford ? 'اشترِ' : 'الذهب لا يكفي'}</button>`}
+</div></div>`;
+}).join('')}
+<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(20)}">
+<span class="t7" style="opacity:.7">كل ما هنا يُشترى بذهب اللعبة فقط. مفيش شراء بفلوس حقيقية ومفيش إيصالات، لأن التحقق من الإيصال يحتاج خادم مش موجود.</span>
+</div></div>
+</div>`;
+}
 const GROWS = [
 { n: 'مهام المقاطعة', b: 3, k: 'scene', p: '30% 40%' },
 { n: 'حرب التحالف', b: 1, k: 'army', p: '48% 16%' },
@@ -449,6 +478,7 @@ __reg['screens'].questsScreen=questsScreen;
 __reg['screens'].heroesScreen=heroesScreen;
 __reg['screens'].castleScreen=castleScreen;
 __reg['screens'].eventsScreen=eventsScreen;
+__reg['screens'].storeScreen=storeScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
 __reg['screens'].Sound=Sound;
@@ -456,8 +486,8 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -579,7 +609,7 @@ function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -788,6 +818,8 @@ const r = canTakeCapital(st, cp.dataset.cap);
 if (!r.ok) return toast(r.why);
 toast('هجوم التحالف بدأ على العاصمة'); return;
 }
+const bz = e.target.closest('[data-buy]');
+if (bz) { const r = buyStore(st, bz.dataset.buy); if (!r.ok) return toast(r.why); save(st); paintRes(); openPanel('store'); snd.build(); toast('اشتريت ' + r.item.name); return; }
 const jn = e.target.closest('[data-join]');
 if (jn) { const r = joinEvent(st); if (!r.ok) return toast(r.why); save(st); openPanel('events'); snd.build(); return; }
 const ec = e.target.closest('[data-evclaim]');
@@ -906,6 +938,7 @@ if (a === 'quests') { openPanel('quests'); return; }
 if (a === 'stable') { openPanel('army'); return; }
 if (a === 'castlein') { $('#sheet').classList.remove('on'); openPanel('castle'); return; }
 if (a === 'events') { openPanel('events'); return; }
+if (a === 'store') { openPanel('store'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
