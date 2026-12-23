@@ -578,6 +578,7 @@ function finishResearch(s) {
 const roomLv = (s, id) => (s.lv && s.lv[id]) || 1;
 const ecoMult = (s, res) => {
   let m = 1 + 0.03 * resLevel(s, 'econ');
+  if (boostLeft(s) > 0) m *= 1.25;
   m *= 1 + 0.02 * (roomLv(s, 'room_throne') - 1) + medalEco(s);
   if (res === 'food') m *= 1 + 0.04 * resLevel(s, 'silo');
   return m;
@@ -1097,6 +1098,31 @@ function claimEvent(s, tierId) {
   return { ok: true, reward: t.reward };
 }
 
+/* ---------- the store ----------
+   Only what the game itself earns. No real money, no receipts, no packs that
+   buy power: convenience and time, paid in gold the kingdom produces. */
+const BOOST_MS = 2 * 3600 * 1000;
+const STORE = [
+  { id: 'speed',   name: 'تسريع البناء',   desc: 'ينهي كل ما في قائمة البناء أو البحث الآن', gold: 400 },
+  { id: 'boost',   name: 'تعزيز الإنتاج',  desc: 'يزيد إنتاج كل الموارد ٢٥٪ لمدة ساعتين',     gold: 250 },
+  { id: 'protect', name: 'حماية نصف ساعة', desc: 'لا هجوم مضاد عليك وأنت تأخذ مدينة',          gold: 300 },
+  { id: 'card',    name: 'بطاقة نقل',      desc: 'نقلة واحدة للقلعة إلى أي مكان على الخريطة',  gold: 250 },
+];
+function boostLeft(s) { const b = kstate(s).boost; return b ? Math.max(0, b - Date.now()) : 0; }
+function buyStore(s, id) {
+  const it = STORE.find(x => x.id === id);
+  if (!it) return { ok: false, why: 'سلعة غير معروفة' };
+  if ((s.res.gold || 0) < it.gold) return { ok: false, why: 'الذهب لا يكفي' };
+  if (id === 'speed' && !(s.queue || []).length) return { ok: false, why: 'مفيش حاجة قيد البناء' };
+  if (id === 'boost' && boostLeft(s) > 0) return { ok: false, why: 'التعزيز شغال بالفعل' };
+  s.res.gold -= it.gold;
+  if (id === 'speed') (s.queue || []).forEach(j => { j.end = Date.now(); });
+  if (id === 'boost') kstate(s).boost = Date.now() + BOOST_MS;
+  if (id === 'protect') setProtection(s, PROTECT_MS);
+  if (id === 'card') cards(s).teleport = (cards(s).teleport || 0) + 1;
+  return { ok: true, item: it };
+}
+
 
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
@@ -1153,6 +1179,8 @@ __reg['sim'].EVENT_MS=EVENT_MS;
 __reg['sim'].EVENT_GAP=EVENT_GAP;
 __reg['sim'].EVENT_NAME=EVENT_NAME;
 __reg['sim'].EVENT_TIERS=EVENT_TIERS;
+__reg['sim'].BOOST_MS=BOOST_MS;
+__reg['sim'].STORE=STORE;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -1247,6 +1275,8 @@ __reg['sim'].eventOf=eventOf;
 __reg['sim'].joinEvent=joinEvent;
 __reg['sim'].eventTier=eventTier;
 __reg['sim'].claimEvent=claimEvent;
+__reg['sim'].boostLeft=boostLeft;
+__reg['sim'].buyStore=buyStore;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
