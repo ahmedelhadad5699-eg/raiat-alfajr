@@ -482,7 +482,7 @@ function resolveMarches(s) {
       id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99),
       ts: now, kind: 'battle', place: m.target.name, placeId: m.target.id, targetKind: m.target.kind,
       sent: m.troops, lost: b.lostA, enemy: def, enemyLost: b.lostD,
-      a0: b.a0, d0: b.d0, rounds: b.rounds.length, win: b.win, read: false,
+      a0: b.a0, d0: b.d0, rounds: b.rounds.length, log: b.rounds, win: b.win, read: false,
       form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
     };
     mail(s).unshift(report);
@@ -691,7 +691,7 @@ function resolveRallies(s) {
     id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99), ts: Date.now(), kind: 'rally',
     place: r.target.name, placeId: r.target.id, targetKind: r.target.kind,
     sent: r.mine, allies: r.allies, lost: lostMine, enemy: def, enemyLost: b.lostD,
-    a0: b.a0, d0: b.d0, rounds: b.rounds.length, win: b.win, read: false,
+    a0: b.a0, d0: b.d0, rounds: b.rounds.length, log: b.rounds, win: b.win, read: false,
     form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
   });
   if (b.win) {
@@ -773,12 +773,12 @@ function resolveTerritory(s) {
       delete own(s)[c.id];
       setGarrison(s, c.id, b.survivors);
       mail(s).unshift({ id: rid(), ts: now, kind: 'counter', place: p.name, placeId: c.id, win: false,
-        sent: foe, enemy: mine, lost: b.lostA, enemyLost: b.lostD, a0: b.a0, d0: b.d0, rounds: b.rounds.length, read: false });
+        sent: foe, enemy: mine, lost: b.lostA, enemyLost: b.lostD, a0: b.a0, d0: b.d0, rounds: b.rounds.length, log: b.rounds, read: false });
       out.push({ type: 'lost', id: c.id, name: p.name });
     } else {
       setGarrison(s, c.id, b.left);
       mail(s).unshift({ id: rid(), ts: now, kind: 'counter', place: p.name, placeId: c.id, win: true,
-        sent: foe, enemy: mine, lost: b.lostA, enemyLost: b.lostD, a0: b.a0, d0: b.d0, rounds: b.rounds.length, read: false });
+        sent: foe, enemy: mine, lost: b.lostA, enemyLost: b.lostD, a0: b.a0, d0: b.d0, rounds: b.rounds.length, log: b.rounds, read: false });
       out.push({ type: 'defended', id: c.id, name: p.name });
     }
   }
@@ -1949,7 +1949,7 @@ function mailScreen(st) {
   const card = r => r.kind === 'hold'
     ? simple('ثُبّتت ' + r.place, 'ok', 'المدينة بقت تحت يدك وبتدفع جزيتها كل يوم.') + ''
     : r.kind === 'counter'
-      ? `<div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
+      ? `<div class="p1" data-report="${r.id}" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
       <div class="row" style="gap:${u(10)};justify-content:space-between;align-items:center">
         <b class="t4" style="text-align:start">${r.win ? 'صمدت ' : 'فقدت '}${r.place}</b>
         <span class="t7" style="flex:0 0 auto;color:${r.win ? '#7BE3A2' : '#FF9A8A'}">هجوم مضاد</span>
@@ -1958,14 +1958,14 @@ function mailScreen(st) {
       <div class="t7" style="margin-top:${u(4)};opacity:.6" dir="ltr">${when(r)}</div>
     </div></div>`
     : `
-    <div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
+    <div class="p1" data-report="${r.id}" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
       <div class="row" style="gap:${u(10)};justify-content:space-between;align-items:center">
         <b class="t4" style="text-align:start">${r.win ? 'نصر في ' : 'هزيمة في '}${r.place}</b>
         <span class="t7" style="flex:0 0 auto;color:${r.win ? '#7BE3A2' : '#FF9A8A'}">${r.win ? 'المدينة تحت يدك' : 'انسحاب'}</span>
       </div>
       <div class="t7" style="margin-top:${u(8)};line-height:1.5;opacity:.9">جيشك: ${r.a0} · خسائرك: ${sumT(r.lost)} · خسائرهم: ${sumT(r.enemyLost)} من ${r.d0} · ${r.rounds} جولات</div>
       <div class="t7" style="margin-top:${u(4)};opacity:.72">أُرسل: ${listT(r.sent)}</div>
-      <div class="t7" style="margin-top:${u(4)};opacity:.6" dir="ltr">${new Date(r.ts).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
+      <div class="t7" style="margin-top:${u(4)};opacity:.6">${new Date(r.ts).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })} · اضغط للتفاصيل</div>
     </div></div>`;
   return `
   <div class="abs" style="inset:0;background:linear-gradient(180deg,#1c2733 0%,#20232a 38%,#191513 62%,#0f0d0c 100%)"></div>
