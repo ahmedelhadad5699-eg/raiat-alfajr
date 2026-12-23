@@ -421,7 +421,7 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip} = __reg['sim'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -753,12 +753,20 @@ const r = canTakeCapital(st, cp.dataset.cap);
 if (!r.ok) return toast(r.why);
 toast('هجوم التحالف بدأ على العاصمة'); return;
 }
+const cs = e.target.closest('[data-claimseason]');
+if (cs) {
+const r = claimSeason(st);
+if (!r.ok) return toast(r.why);
+save(st); paintRes(); $('#sheet').classList.remove('on');
+toast('استلمت مكافأة الموسم');
+return;
+}
 const pl = e.target.closest('[data-palace]');
 if (pl) {
 const r = palaceContest(st);
 if (!r.ok) return toast(r.why);
 save(st); $('#sheet').classList.remove('on');
-toast('أنت في المنافسة على قصر المملكة'); return;
+toast('أضفت ' + r.points + ' نقطة · مجموعك ' + r.total); return;
 }
 const bc = e.target.closest('[data-buycard]');
 if (bc) {
