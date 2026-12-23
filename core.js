@@ -127,8 +127,17 @@ function palaceContest(s) {
   const p = palaceState(s);
   if (!allianceOf(s)) return { ok: false, why: 'قصر المملكة للتحالفات — انضم لتحالف' };
   if (power(s) < worldOf(s).palace.req) return { ok: false, why: 'تحتاج ' + fmt(worldOf(s).palace.req) + ' نقطة تحالف' };
-  p.holder = allianceOf(s); p.points = power(s);
-  return { ok: true, why: '' };
+  const se = seasonOf(s);
+  if (se.stage === 'open') return { ok: false, why: 'الموسم في مرحلة التأهيل — القتال يبدأ بعدها' };
+  if (se.stage !== 'battle') return { ok: false, why: se.stage === 'cooldown' ? 'الموسم في التهدئة' : 'الموسم محسوم — استلم مكافأتك' };
+  // points come from what you actually bring, and the palace follows the points
+  const add = Math.max(1, Math.round(power(s) / 100));
+  const se2 = kstate(s).season;
+  se2.points = (se2.points || 0) + add;
+  se2.holder = allianceOf(s).name;
+  p.holder = se2.holder;
+  p.points = se2.points;
+  return { ok: true, points: add, total: kstate(s).season.points };
 }
 // the castle teleport card: an item, one use, and only with every troop at home
 function canTeleport(s) {
@@ -985,6 +994,43 @@ function medalsEarned(s) {
 function medalAtk(s) { return medalsEarned(s).reduce((n, m) => n + m.atk, 0); }
 function medalEco(s) { return medalsEarned(s).reduce((n, m) => n + m.eco, 0); }
 
+/* ---------- the capital and the season ----------
+   A season runs a fixed window in four stages: open for eligibility, battle
+   where points are won at the palace, settle where the season is decided and
+   the reward is claimed once, then a cooldown before the next season opens.
+   The capital's holder is whoever leads on points, not whoever shouts last. */
+const SEASON_MS = 7 * 864e5;
+const SEASON_COOL = 864e5;
+const SEASON_REWARD = [2000, 1500, 1000, 300];
+const STAGE_NAME = { open: 'التأهيل', battle: 'القتال', settle: 'الحسم', cooldown: 'تهدئة' };
+function seasonOf(s) {
+  const k = kstate(s), now = Date.now();
+  let se = k.season;
+  if (!se) se = k.season = { start: now, points: 0, holder: null, settled: false, won: null, claim: false, seasons: 0 };
+  const cycle = SEASON_MS + SEASON_COOL;
+  // roll the window forward when the cycle has fully passed
+  while (now - se.start > cycle) {
+    se.start += cycle; se.points = 0; se.holder = null; se.settled = false; se.won = null; se.claim = false;
+  }
+  const el = now - se.start;
+  const stage = el < SEASON_MS * 0.25 ? 'open' : el < SEASON_MS * 0.8 ? 'battle' : el < SEASON_MS ? 'settle' : 'cooldown';
+  const endsAt = se.start + SEASON_MS;
+  // the season is decided once, at the settle stage
+  if (stage === 'settle' && !se.settled) {
+    se.settled = true;
+    if (se.points > 0 && se.holder) { se.won = se.holder; se.claim = true; se.seasons += 1; }
+  }
+  return { stage, endsAt, left: Math.max(0, endsAt - now), points: se.points, holder: se.holder, won: se.won, claim: se.claim, seasons: se.seasons, coolLeft: stage === 'cooldown' ? Math.max(0, se.start + cycle - now) : 0 };
+}
+function claimSeason(s) {
+  const se = seasonOf(s), k = kstate(s);
+  if (!k.season.claim) return { ok: false, why: 'لا مكافأة مستحقة' };
+  k.season.claim = false;
+  const keys = ['food', 'wood', 'stone', 'gold'];
+  for (let i = 0; i < 4; i++) s.res[keys[i]] = (s.res[keys[i]] || 0) + SEASON_REWARD[i];
+  return { ok: true, reward: SEASON_REWARD };
+}
+
 
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
@@ -1033,6 +1079,10 @@ __reg['sim'].SLOTS=SLOTS;
 __reg['sim'].GEAR=GEAR;
 __reg['sim'].DROPS=DROPS;
 __reg['sim'].MEDALS=MEDALS;
+__reg['sim'].SEASON_MS=SEASON_MS;
+__reg['sim'].SEASON_COOL=SEASON_COOL;
+__reg['sim'].SEASON_REWARD=SEASON_REWARD;
+__reg['sim'].STAGE_NAME=STAGE_NAME;
 __reg['sim'].kstate=kstate;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
@@ -1120,6 +1170,8 @@ __reg['sim'].gearHp=gearHp;
 __reg['sim'].medalsEarned=medalsEarned;
 __reg['sim'].medalAtk=medalAtk;
 __reg['sim'].medalEco=medalEco;
+__reg['sim'].seasonOf=seasonOf;
+__reg['sim'].claimSeason=claimSeason;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -1416,7 +1468,7 @@ __reg['art'].openings=openings;
 __reg['ui']={};
 (()=>{const exports=__reg['ui'];
 // رايات الفجر — layout engine per ChatGPT production spec (1080x1920 reference)
-const {worldOf, castleOf, own, mail, RESEARCH, resLevel, resCost, resTime, canResearch, resBusy, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds, holdLeft, fmtTime} = __reg['sim'];
+const {worldOf, castleOf, own, mail, RESEARCH, resLevel, resCost, resTime, canResearch, resBusy, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds, holdLeft, fmtTime, seasonOf, STAGE_NAME} = __reg['sim'];
 const u = n => `calc(${n} * var(--u))`;
 const R = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)}`;
 const RB = (x, w, h, b) => `left:${u(x)};bottom:${u(b)};width:${u(w)};height:${u(h)}`;
@@ -1682,8 +1734,12 @@ function worldSheet(kind, p, st, chk, extra) {
   const mine = kind === 'city' && own(st)[p.id];
   const head = kind === 'palace' ? 'قصر المملكة' : p.name;
   const gTot = Object.keys(garrison(st, p.id)).reduce((a, k) => a + (garrison(st, p.id)[k] || 0), 0);
+  const se = kind === 'palace' && st ? seasonOf(st) : null;
   const rows = kind === 'palace'
-    ? [['الحالة', p.holder ? 'تحت سيطرة ' + p.holder : 'مفتوح للتنافس'], ['نقطة التحالف', fmt(p.points || 0)], ['المطلوب', fmt(worldOf(st).palace.req)], ['الموسم', 'ينتهي خلال ' + (p.weekEnds ? Math.max(0, Math.ceil((p.weekEnds - Date.now()) / 864e5)) : 7) + ' يوم']]
+    ? [['المرحلة', se ? (STAGE_NAME[se.stage] || se.stage) + (se.stage === 'cooldown' ? ' · يتبقى ' + fmtTime(se.coolLeft) : ' · يتبقى ' + fmtTime(se.left)) : '—'],
+       ['نقاطك هذا الموسم', se ? fmt(se.points) : '0'],
+       ['المطلوب', fmt(worldOf(st).palace.req)],
+       ['المالك', (se && se.holder) ? se.holder : 'لا أحد']]
     : kind === 'cap'
       ? [['المستوى', p.lv], ['حامية العاصمة', fmt(gTot)], ['قوة التحالف المطلوبة', fmt(p.req)], ['المالك', p.owner || 'لا أحد']]
       : [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(gTot)],
@@ -1700,9 +1756,11 @@ function worldSheet(kind, p, st, chk, extra) {
     </div>
     ${rows.map(([k, v]) => `<div class="p2" style="margin-top:${u(10)};height:${u(78)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
       <span class="t7" style="opacity:.8">${k}</span><b class="t6">${v}</b></div></div>`).join('')}
-    <button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(112)};${chk.ok ? '' : 'opacity:.5'}" data-${kind}="${p.id}">
+    ${kind === 'palace' && se && se.claim
+      ? `<button class="p4 t5" style="margin-top:${u(16)};width:100%;height:${u(112)}" data-claimseason="1">استلم مكافأة الموسم</button>`
+      : `<button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(112)};${chk.ok ? '' : 'opacity:.5'}" data-${kind}="${p.id}">
       ${kind === 'city' ? (mine ? 'مدينتك' : chk.ok ? 'مسير لاحتلال المدينة' : chk.why) : kind === 'cap' ? (chk.ok ? 'هجوم التحالف' : chk.why) : (chk.ok ? 'منافسة على القصر' : chk.why)}
-    </button>
+    </button>`}
     ${extra || ''}`;
 }
 function tpBar(card) {
