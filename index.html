@@ -141,6 +141,12 @@ padding:calc(5 * var(--u)) calc(12 * var(--u));border-radius:calc(10 * var(--u))
 background:rgba(24,12,8,.72);box-shadow:0 0 0 calc(1.5 * var(--u)) rgba(214,178,94,.5)}
 .wmkl{font-size:calc(22 * var(--u));font-weight:600;color:#F6E7C8;white-space:nowrap;
 text-shadow:0 calc(1.5 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.8)}
+.wpalace{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;
+background:none;border:0;padding:0;width:19.5%;-webkit-tap-highlight-color:transparent}
+.wpalace .wpart{display:block;width:100%;padding-top:91%;margin-top:calc(2 * var(--u));
+background-image:var(--art-palace-map);background-size:100% 100%;background-repeat:no-repeat;
+filter:drop-shadow(0 calc(6 * var(--u)) calc(10 * var(--u)) rgba(30,18,6,.55))}
+.wpalace .wmkl{margin-top:calc(4 * var(--u))}
 </style>
 </head>
 <body>
@@ -200,7 +206,7 @@ cities: [
 capitals: [
 { id: 'k1', name: 'عاصمة الشمال', x: 68.0, y: 52.0, lv: 7, power: 5600, req: 4200 },
 ],
-palace: { id: 'palace', name: 'قصر المملكة', x: 50.0, y: 50.0, power: 9000, req: 8000 },
+palace: { id: 'palace', name: 'قصر المملكة', x: 55.0, y: 52.5, power: 9000, req: 8000 },
 };
 const palaceInfo = () => WORLD.palace;
 const findPlace = id =>
@@ -853,8 +859,11 @@ ${PLATES.map(p => `<div class="abs" style="left:${p.x}%;top:${p.y}%;width:${p.w}
 <span class="maplbl" style="font-size:calc(${p.fs} * var(--u))">${p.t}</span></div>`).join('')}
 ${WORLD.cities.map(c => `<button class="wmk city" style="left:${c.x}%;top:${c.y}%" data-world="city:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
 ${WORLD.capitals.map(c => `<button class="wmk cap" style="left:${c.x}%;top:${c.y}%" data-world="cap:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
-<button class="wmk palace" style="left:${WORLD.palace.x}%;top:${WORLD.palace.y}%" data-world="palace:palace" aria-label="قصر المملكة">
-<i class="wmkd"></i><b class="wmkl">قصر المملكة</b></button>
+<button class="wpalace" style="left:${WORLD.palace.x}%;top:${WORLD.palace.y}%" data-world="palace:palace" aria-label="قصر المملكة">
+<i class="wmkd"></i>
+<span class="wpart"></span>
+<b class="wmkl">قصر المملكة</b>
+</button>
 </div>
 </div>
 </div>
