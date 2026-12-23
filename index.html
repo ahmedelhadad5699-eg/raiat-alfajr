@@ -89,6 +89,7 @@ text-shadow:0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.7)}
 .mapvig{background:radial-gradient(120% 80% at 50% 45%,transparent 45%,rgba(33,26,25,.5) 100%);pointer-events:none;z-index:3}
 .sheet{position:absolute;left:calc(24 * var(--u));right:calc(24 * var(--u));bottom:calc(200 * var(--u));z-index:40;display:none}
 .sheet.on{display:block}
+#sheet > .in{padding:calc(26 * var(--u)) calc(28 * var(--u)) calc(24 * var(--u))}
 #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(220 * var(--u));padding:calc(14 * var(--u)) calc(28 * var(--u));
 background:rgba(11,23,35,.94);box-shadow:inset 0 0 0 calc(3 * var(--u)) var(--gold);color:var(--ink);font-size:calc(42 * var(--u));
 border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:60;pointer-events:none}
@@ -110,6 +111,152 @@ border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:60;p
 
 <script type="module">
 const __reg={};
+__reg['sim']={};
+(()=>{const exports=__reg['sim'];
+const KEY = 'raiat.save';
+const V = 1;
+const RATE = {
+food: { per: 42, from: 'grain' },
+wood: { per: 36, from: 'wood' },
+stone: { per: 22, from: 'stone' },
+gold: { per: 9, from: 'gold' },
+};
+const BUILD = {
+grain:      { name: 'مخزن الحبوب',  cost: [180, 120, 60, 10],   time: 240, max: 10, desc: 'مخزن الحبوب. ينتج الطعام الذي يطعم الجيش.' },
+wood:       { name: 'منشرة الخشب',  cost: [200, 140, 80, 12],   time: 300, max: 10, desc: 'منشرة الخشب. تنتج الخشب للبناء والتدريب.' },
+stone:      { name: 'محجر الحجر',   cost: [240, 180, 120, 20],  time: 420, max: 10, desc: 'محجر الحجر. ينتج الحجر لترقية المباني.' },
+gold:       { name: 'منجم الذهب',   cost: [320, 240, 180, 40],  time: 600, max: 10, desc: 'منجم الذهب. ينتج الذهب للتسريع والشراء.' },
+barracks:   { name: 'الثكنات',      cost: [300, 200, 160, 40],  time: 480, max: 10, desc: 'الثكنات. ترفع سعة الجيش وسرعة التدريب.' },
+academy:    { name: 'الأكاديمية',   cost: [340, 260, 200, 50],  time: 720, max: 10, desc: 'الأكاديمية. تفتح البحث وتقوّي الجيش.' },
+warehouse:  { name: 'المستودع',     cost: [220, 180, 120, 20],  time: 300, max: 10, desc: 'المستودع. يرفع سعة الموارد ويحميها.' },
+wall:       { name: 'السور',        cost: [260, 200, 220, 30],  time: 540, max: 10, desc: 'السور. دفاع المدينة ويرفع قوة الحماية.' },
+watchtower: { name: 'برج المراقبة', cost: [280, 220, 160, 35],  time: 480, max: 10, desc: 'برج المراقبة. يكشف المسيرات القادمة ويوسّع الرؤية.' },
+alliance:   { name: 'دار التحالف',  cost: [360, 280, 200, 60],  time: 900, max: 10, desc: 'دار التحالف. يفتح مساعدات التحالف والمهام الجماعية.' },
+};
+const START = {
+res: { food: 4800, wood: 3200, stone: 1800, gold: 120 },
+lv: { grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, academy: 1, warehouse: 1, wall: 1, watchtower: 1, alliance: 1 },
+troops: { lancer: 0, archer: 0, guardian: 0, mage: 0, sword: 0, banner: 0 },
+research: {},
+queue: [],
+savedAt: 0,
+};
+const CAP = lv => 8000 + lv * 4000;
+function newState() {
+return JSON.parse(JSON.stringify(START));
+}
+function load() {
+try {
+const raw = localStorage.getItem(KEY);
+if (!raw) return null;
+const s = JSON.parse(raw);
+if (!s || s.v !== V) return null;           // a newer schema starts fresh, an older one is migrated below
+const base = newState();
+const out = { ...base, ...s };
+out.res = { ...base.res, ...(s.res || {}) };
+out.lv = { ...base.lv, ...(s.lv || {}) };
+out.troops = { ...base.troops, ...(s.troops || {}) };
+out.queue = Array.isArray(s.queue) ? s.queue : [];
+return out;
+} catch (e) { return null; }
+}
+function save(s) {
+s.v = V; s.savedAt = Date.now();
+try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {  }
+}
+function costOf(id, lv) {
+const b = BUILD[id]; if (!b) return null;
+const k = Math.pow(1.42, lv - 1);
+return b.cost.map(c => Math.round(c * k));
+}
+function timeOf(id, lv) {
+const b = BUILD[id]; if (!b) return 0;
+return Math.round(b.time * Math.pow(1.3, lv - 1));
+}
+function canPay(res, cost) {
+return cost && res.food >= cost[0] && res.wood >= cost[1] && res.stone >= cost[2] && res.gold >= cost[3];
+}
+function pay(res, cost) {
+res.food -= cost[0]; res.wood -= cost[1]; res.stone -= cost[2]; res.gold -= cost[3];
+}
+function refund(res, cost) {
+res.food += Math.round(cost[0] * .5); res.wood += Math.round(cost[1] * .5);
+res.stone += Math.round(cost[2] * .5); res.gold += Math.round(cost[3] * .5);
+}
+function rates(s) {
+const out = {};
+for (const k in RATE) out[k] = RATE[k].per * (s.lv[RATE[k].from] || 0);
+return out;
+}
+function power(s) {
+let p = 0;
+for (const k in s.lv) p += s.lv[k] * 180;
+for (const k in s.troops) p += s.troops[k] * (k === 'mage' ? 26 : k === 'guardian' ? 22 : 20);
+for (const k in s.research) p += (s.research[k] || 0) * 60;
+return Math.round(p);
+}
+function tick(s, dtMs) {
+const done = [];
+const dt = Math.max(0, dtMs);
+const r = rates(s);
+const cap = CAP(s.lv.warehouse || 1);
+for (const k in r) {
+s.res[k] = Math.min(cap, s.res[k] + r[k] * dt / 60000);
+}
+const now = Date.now();
+s.queue = s.queue.filter(j => {
+if (j.end <= now) {
+s.lv[j.id] = Math.max(s.lv[j.id] || 1, (s.lv[j.id] || 1)) + (j.kind === 'build' ? 1 : 0);
+done.push(j);
+return false;
+}
+return true;
+});
+return done;
+}
+function enqueue(s, id, kind = 'build') {
+const lv = (s.lv[id] || 1);
+const cost = costOf(id, lv);
+if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
+if (s.queue.some(j => j.id === id)) return { ok: false, why: 'المبنى قيد الترقية' };
+if (s.queue.length >= 2) return { ok: false, why: 'قائمة البناء ممتلئة' };
+pay(s.res, cost);
+const ms = timeOf(id, lv) * 1000;
+const job = { id, kind, start: Date.now(), end: Date.now() + ms, cost };
+s.queue.push(job);
+return { ok: true, job, cost, ms };
+}
+function msLeft(job) { return Math.max(0, job.end - Date.now()); }
+function fmtTime(ms) {
+const t = Math.ceil(ms / 1000);
+const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60;
+const p = n => String(n).padStart(2, '0');
+return h > 0 ? `${h}:${p(m)}:${p(s2)}` : `${m}:${p(s2)}`;
+}
+function fmt(n) {
+n = Math.floor(n);
+if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M';
+if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K';
+return String(n);
+}
+__reg['sim'].RATE=RATE;
+__reg['sim'].BUILD=BUILD;
+__reg['sim'].newState=newState;
+__reg['sim'].load=load;
+__reg['sim'].save=save;
+__reg['sim'].costOf=costOf;
+__reg['sim'].timeOf=timeOf;
+__reg['sim'].canPay=canPay;
+__reg['sim'].pay=pay;
+__reg['sim'].refund=refund;
+__reg['sim'].rates=rates;
+__reg['sim'].power=power;
+__reg['sim'].tick=tick;
+__reg['sim'].enqueue=enqueue;
+__reg['sim'].msLeft=msLeft;
+__reg['sim'].fmtTime=fmtTime;
+__reg['sim'].fmt=fmt;
+})();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
 const TW = 64, TH = 32; // iso tile size in css px at zoom 1
@@ -420,28 +567,32 @@ ${opts.right ? `<div class="abs" style="${R(936, 84, 120, 120)}">${opts.right}</
 function resourceBar(st) {
 const cell = (x, y, w, h, ic, val, key) => `
 <div class="p2 abs" style="${R(x, y, w, h)}">
-<div class="row" style="height:100%;gap:${u(8)};padding:0 ${u(10)}">
-<span class="ico">${ic}</span>
-<b class="t5" style="flex:1;text-align:center" data-res="${key}">${val}</b>
+<div class="row" style="height:100%;gap:${u(9)};padding:0 ${u(10)}">
+<span class="ico" style="flex:0 0 auto">${ic}</span>
+<div style="flex:1 1 auto;min-width:0;overflow:hidden">
+<b style="display:block;white-space:nowrap;font-size:calc(45 * var(--u));font-weight:600;line-height:1;font-variant-numeric:tabular-nums" data-res="${key}">${val}</b>
+<i dir="ltr" style="display:block;white-space:nowrap;text-align:right;font-style:normal;opacity:.62;font-size:calc(24 * var(--u));line-height:1.1;margin-top:${u(5)};font-variant-numeric:tabular-nums" data-rate="${key}">+0/د</i>
+</div>
 </div>
 </div>`;
-return `<div class="p1 abs" style="${R(0, 72, 1080, 156)}"><div class="in"></div></div>
+return `<div class="p1 abs" style="${R(0, 72, 1080, 152)}"><div class="in"></div></div>
 <div class="p2 abs" style="${R(24, 84, 120, 120)}">
 <div class="abs" style="${R(6, 6, 108, 108)};border-radius:${u(6)};overflow:hidden;background:var(--edge)">
 <div style="width:100%;height:100%;background-image:var(--art-ava);background-size:cover;background-position:50% 22%"></div>
 </div>
 </div>
 <div class="p2 abs ctr" style="${R(24, 174, 60, 42)}"><b class="t8">٢</b></div>
-${cell(156, 84, 198, 60, IC.grain, '76.7K', 'food')}
-${cell(360, 84, 198, 60, IC.wood, '41.5K', 'wood')}
-${cell(564, 84, 198, 60, IC.stone, '10.2K', 'stone')}
-${cell(762, 84, 150, 60, IC.gold, '100', 'gold')}
-<div class="p2 abs" style="${R(156, 150, 450, 60)}">
+${cell(150, 80, 220, 76, IC.grain, '76.7K', 'food')}
+${cell(376, 80, 220, 76, IC.wood, '41.5K', 'wood')}
+${cell(602, 80, 220, 76, IC.stone, '10.2K', 'stone')}
+${cell(828, 80, 220, 76, IC.gold, '100', 'gold')}
+<div class="p2 abs" style="${R(156, 160, 450, 56)}">
 <div class="row" style="height:100%;gap:${u(10)};padding:0 ${u(14)}">
-<span class="ico">${IC.power}</span><b class="t5" style="flex:1" data-res="power">123.9K</b>
+<span class="ico">${IC.power}</span>
+<span style="flex:1"><b class="t5" data-res="power">0</b><i class="t8" style="opacity:.7;font-style:normal;margin-inline-start:${u(8)}">القوة</i></span>
 </div>
 </div>
-<button class="p3 abs t5" style="${R(618, 150, 438, 60)}" data-act="store">المتجر</button>`;
+<button class="p3 abs t5" style="${R(618, 160, 438, 56)}" data-act="store">المتجر</button>`;
 }
 const SIDE_L = [
 { id: 'build', lb: 'البناء', ic: IC.build },
@@ -455,11 +606,38 @@ const SIDE_R = [
 { id: 'campaign', lb: 'الحملة', ic: IC.march, b: 1 },
 ];
 const MARKERS = [
-{ x: 630, y: 890, lv: '٣', id: 'palace' },
-{ x: 270, y: 1080, lv: '٢', id: 'farm' },
-{ x: 765, y: 1120, lv: '١', id: 'warehouse' },
-{ x: 420, y: 1290, lv: '٤', id: 'barracks' },
+{ x: 630, y: 890, id: 'grain' },
+{ x: 270, y: 1080, id: 'wood' },
+{ x: 765, y: 1120, id: 'stone' },
+{ x: 420, y: 1290, id: 'barracks' },
 ];
+function queueStrip(st) {
+const q = (st.queue || []).slice(0, 2);
+if (!q.length) return '';
+const slot = (j) => j ? `<div style="flex:1 1 0;min-width:0;position:relative;padding:0 ${u(16)}">
+<div class="row" style="height:100%;gap:${u(10)}">
+<span class="ico" style="flex:0 0 auto">${IC.build}</span>
+<b class="t6" style="flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${(BUILDNAME[j.id] || j.id)}</b>
+<i class="t7" dir="ltr" style="flex:0 0 auto;font-style:normal;opacity:.9" data-cd="${j.end}">…</i>
+</div>
+<div style="position:absolute;left:${u(16)};right:${u(16)};bottom:${u(9)};height:${u(9)};border-radius:${u(5)};background:rgba(6,12,18,.72);box-shadow:inset 0 0 0 ${u(1.5)} rgba(214,178,94,.38);overflow:hidden">
+<div data-pg="${j.start}|${j.end}" style="height:100%;width:0;background:linear-gradient(90deg,#8d6a2a,var(--gold-hi));box-shadow:0 0 ${u(6)} rgba(255,225,138,.55)"></div>
+</div>
+</div>` : `<div style="flex:1 1 0;min-width:0;position:relative;padding:0 ${u(16)};opacity:.35">
+<div class="row" style="height:100%;gap:${u(10)}">
+<span class="ico" style="flex:0 0 auto">${IC.build}</span>
+<b class="t7" style="flex:0 1 auto;white-space:nowrap">خانة فارغة</b>
+</div>
+</div>`;
+const slots = [q[0], q[1]];
+const wide = q.length > 1;
+return `<div class="p1 abs" style="${R(wide ? 156 : 606, 232, wide ? 900 : 450, 78)};z-index:7"><div class="in">
+<div class="row" style="height:100%">
+${wide ? slot(slots[0]) + '<div style="width:1px;height:56%;background:rgba(214,178,94,.28)"></div>' + slot(slots[1]) : slot(slots[0])}
+</div>
+</div></div>`;
+}
+const BUILDNAME = { grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'محجر الحجر', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
 function cityScreen(st) {
 return `
 <div class="citybg"></div>
@@ -468,7 +646,8 @@ ${SIDE_L.map((b, i) => `<button class="p5 abs" style="${R(24, 264 + i * 156, 144
 ${b.ic}<span class="lb6">${b.lb}</span></button>`).join('')}
 ${SIDE_R.map((b, i) => `<button class="p5 abs" style="${R(912, 264 + i * 156, 144, 144)}" data-act="${b.id}">
 ${b.b ? `<i class="bdg">${b.b}</i>` : ''}${b.ic}<span class="lb6">${b.lb}</span></button>`).join('')}
-${MARKERS.map(m => `<button class="p2 abs ctr" style="${R(m.x, m.y, 72, 54)};z-index:6" data-plot="${m.id}"><b class="t8">${m.lv}</b></button>`).join('')}
+${MARKERS.map(m => `<button class="p2 abs ctr" style="${R(m.x, m.y, 72, 54)};z-index:6" data-plot="${m.id}"><b class="t8">${(st.lv && st.lv[m.id]) || 1}</b></button>`).join('')}
+${queueStrip(st)}
 <button class="p5 abs" style="${RB(24, 144, 144, 264)}" data-go="map">${IC.map}</button>
 <div class="p1 abs" style="${RB(180, 876, 156, 264)}"><div class="in">
 <div class="abs p2 ctr" style="left:${u(18)};top:${u(18)};width:${u(96)};height:${u(96)}">${IC.quest}</div>
@@ -503,6 +682,7 @@ __reg['ui'].navTabs=navTabs;
 __reg['ui'].navBar=navBar;
 __reg['ui'].heading=heading;
 __reg['ui'].resourceBar=resourceBar;
+__reg['ui'].queueStrip=queueStrip;
 __reg['ui'].cityScreen=cityScreen;
 __reg['ui'].mapScreen=mapScreen;
 })();
@@ -1131,14 +1311,12 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, u, R} = __reg['ui'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : Math.round(n).toString();
-const st = {
-res: { food: 76700, wood: 41500, stone: 10200, gold: 100 },
-power: 123900,
-levels: { palace: 3, farm: 2, warehouse: 1, barracks: 4, lumber: 3, mine: 2, academy: 2, hospital: 1, houses: 3, goldmine: 2 },
+const WORLD = {
 home: { x: 520, y: 470 },
 sites: [
 { x: 300, y: 330, kind: 'camp', name: 'معسكر المغيّرين' },
@@ -1151,12 +1329,7 @@ sites: [
 ],
 marches: [{ from: { x: 520, y: 470 }, to: { x: 300, y: 330 }, phase: 0 }],
 };
-const PLOT = {
-palace: { name: 'القصر', lv: 3, desc: 'قلب المدينة. كل مستوى يزيد الحد الأقصى للمباني.', cost: [600, 500, 400, 120] },
-farm: { name: 'الحقول', lv: 2, desc: 'حقول القمح والحدائق. الطعام يطعم الجيش.', cost: [180, 120, 60, 10] },
-warehouse: { name: 'المخزن', lv: 1, desc: 'المخزن. يرفع سعة الموارد ويحميها.', cost: [220, 180, 120, 20] },
-barracks: { name: 'الثكنات', lv: 4, desc: 'الثكنات. تدريب المشاة والرماة والفرسان.', cost: [300, 200, 160, 40] },
-};
+const st = Object.assign(load() || newState(), WORLD);
 const ICON = {
 food: '<svg viewBox="0 0 96 96"><path d="M48 84V34" stroke="#795321" stroke-width="5"/><path d="M48 44c-12-3-18-12-18-22 12 0 18 9 18 22zM48 44c12-3 18-12 18-22-12 0-18 9-18 22z" fill="#D5A64B" stroke="#795321" stroke-width="3"/></svg>',
 wood: '<svg viewBox="0 0 96 96"><rect x="16" y="34" width="64" height="18" rx="9" fill="#A98145" stroke="#5A3D18" stroke-width="3"/><rect x="20" y="56" width="56" height="16" rx="8" fill="#8C6330" stroke="#4A3013" stroke-width="3"/></svg>',
@@ -1165,8 +1338,19 @@ gold: '<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="30" fill="#D5A64B" st
 };
 let world = null, screen = 'city', snd = new Sound(), qty = 100, champ = 0;
 function paintRes() {
-const map = { food: fmt(st.res.food), wood: fmt(st.res.wood), stone: fmt(st.res.stone), gold: fmt(st.res.gold), power: fmt(st.power) };
+const map = { food: fmt(st.res.food), wood: fmt(st.res.wood), stone: fmt(st.res.stone), gold: fmt(st.res.gold), power: fmt(power(st)) };
 document.querySelectorAll('[data-res]').forEach(el => { const v = map[el.dataset.res]; if (v) el.textContent = v; });
+const r = rates(st);
+document.querySelectorAll('[data-rate]').forEach(el => { const v = r[el.dataset.rate]; if (v != null) el.textContent = '+' + fmt(v) + '/د'; });
+document.querySelectorAll('[data-cd]').forEach(el => {
+const left = Number(el.dataset.cd) - Date.now();
+el.textContent = left > 0 ? fmtTime(left) : 'اكتمل';
+});
+document.querySelectorAll('[data-pg]').forEach(el => {
+const [a, b] = el.dataset.pg.split('|').map(Number);
+const pct = Math.max(0, Math.min(100, ((Date.now() - a) / Math.max(1, b - a)) * 100));
+el.style.width = pct.toFixed(1) + '%';
+});
 }
 function paintCity() { $('#screen-city').innerHTML = cityScreen(st); paintRes(); }
 function paintMap() { $('#screen-map').innerHTML = mapScreen(); paintRes(); }
@@ -1203,24 +1387,39 @@ else { world.resize(); }
 snd.tap();
 }
 function openSheet(id) {
-const p = PLOT[id]; if (!p) return;
-const c = p.cost;
+const b = BUILD[id]; if (!b) return;
+const lv = st.lv[id] || 1;
+const cost = costOf(id, lv), ms = timeOf(id, lv) * 1000;
+const busy = st.queue.some(j => j.id === id);
+const afford = canPay(st.res, cost);
+const keys = ['food', 'wood', 'stone', 'gold'];
 $('#sheet-in').innerHTML = `
-<div class="abs" style="left:${u(18)};right:${u(18)};top:${u(18)};height:${u(96)}">
-<b class="t2" style="position:absolute;inset-inline-end:0;top:${u(6)}">${p.name}</b>
-<span class="t7" style="position:absolute;inset-inline-end:0;top:${u(58)}">المستوى ${p.lv}</span>
-<button class="p5 abs" style="left:0;top:0;width:${u(96)};height:${u(96)}" data-close>${'<svg viewBox="0 0 96 96"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="8" stroke-linecap="round"/></svg>'}</button>
+<div class="row" style="gap:${u(14)};align-items:flex-start">
+<div style="flex:1 1 auto;min-width:0">
+<b class="t2" style="display:block;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</b>
+<span class="t7" style="display:block;margin-top:${u(4)}">المستوى ${lv}${(() => { const k = Object.keys(RATE).find(x => RATE[x].from === id); return k ? ' · ينتج <span dir="ltr">+' + RATE[k].per * lv + '</span> ' + ({food:'طعام',wood:'خشب',stone:'حجر',gold:'ذهب'}[k]) + '/د' : ''; })()}</span>
 </div>
-<p class="t3" style="margin:${u(6)} ${u(18)} ${u(14)};opacity:.9">${p.desc}</p>
-<div class="row" style="gap:${u(12)};padding:0 ${u(18)}">
-${['food', 'wood', 'stone', 'gold'].map((k, i) => `
+<button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
+<svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
+</button>
+</div>
+<p class="t7" style="margin:${u(14)} 0 ${u(14)};line-height:1.45;opacity:.88">${b.desc}</p>
+<div class="row" style="gap:${u(12)}">
+${keys.map((k, i) => `
 <div class="p2" style="flex:1;height:${u(96)}">
 <div class="row" style="height:100%;gap:${u(8)};padding:0 ${u(10)}">
-<span class="ico">${ICON[k]}</span><b class="t4">${fmt(c[i])}</b>
+<span class="ico">${ICON[k]}</span><b class="t4">${fmt(cost[i])}</b>
 </div>
 </div>`).join('')}
 </div>
-<button class="p3 t5" style="margin:${u(16)} ${u(18)} ${u(18)};width:calc(100% - ${u(36)});height:${u(120)}" data-up="${id}">ترقية إلى المستوى ${p.lv + 1}</button>`;
+<div class="p2" style="margin-top:${u(14)};height:${u(88)}">
+<div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
+<span class="t7" style="opacity:.8">مدة البناء</span><span class="t6" dir="ltr">${fmtTime(ms)}</span>
+</div>
+</div>
+<button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(120)};${afford && !busy ? '' : 'opacity:.5'}" data-up="${id}">
+${busy ? 'قيد البناء' : afford ? 'ترقية إلى المستوى ' + (lv + 1) : 'الموارد لا تكفي'}
+</button>`;
 $('#sheet').classList.add('on');
 snd.open();
 }
@@ -1239,12 +1438,11 @@ const plot = e.target.closest('[data-plot]');
 if (plot) { openSheet(plot.dataset.plot); return; }
 const up = e.target.closest('[data-up]');
 if (up) {
-const id = up.dataset.up, p = PLOT[id];
-const keys = ['food', 'wood', 'stone', 'gold'];
-for (let i = 0; i < 4; i++) if (st.res[keys[i]] < p.cost[i]) return toast('الموارد لا تكفي');
-for (let i = 0; i < 4; i++) st.res[keys[i]] -= p.cost[i];
-p.lv++; st.power += 180;
-paintCity(); openSheet(id); snd.build(); toast('تم الترقية');
+const id = up.dataset.up;
+const r = enqueue(st, id);
+if (!r.ok) { toast(r.why); return; }
+save(st); paintCity(); openSheet(id); snd.build();
+toast('بدأ البناء — ' + fmtTime(r.ms));
 return;
 }
 const ch = e.target.closest('[data-champ]');
@@ -1260,6 +1458,12 @@ if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات
 return toast('قريباً');
 }
 });
+setInterval(() => {
+const done = tick(st, 1000);
+if (done.length) { save(st); paintCity(); done.forEach(j => toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id))); }
+else paintRes();
+}, 1000);
+window.addEventListener('beforeunload', () => save(st));
 let last = performance.now();
 function loop(t) {
 const dt = Math.min(.05, (t - last) / 1000); last = t;
