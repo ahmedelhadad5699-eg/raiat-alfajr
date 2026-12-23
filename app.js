@@ -2156,7 +2156,7 @@ const shown = tier ? all.filter(h => h.tier === tier) : all;
 const hero = sel ? heroOf(sel) : null;
 const chip = (t) => {
 const on = tier === t.id;
-return `<button class="p2 t7" data-tierfilter="${t.id}" style="${on ? 'box-shadow:0 0 0 ' + u(4) + ' ' + t.color + ';' : 'opacity:.72'}">${t.name}</button>`;
+return `<button class="p2 t7" data-tierfilter="${t.id}" style="flex:0 0 auto;white-space:nowrap;padding:0 ${u(14)};${on ? 'box-shadow:0 0 0 ' + u(4) + ' ' + t.color + ';' : 'opacity:.72'}">${t.name}</button>`;
 };
 const row = h => {
 const t = tierOf(h.tier), on = act.includes(h.id);
@@ -2174,16 +2174,16 @@ ${on ? `<span class="t7" style="flex:0 0 auto;color:#7BE3A2">في الميدان
 return `
 <div class="abs" style="inset:0;background:linear-gradient(180deg,#18212c 0%,#20232a 40%,#141110 100%)"></div>
 ${heading('الأبطال', { right: IC.hero })}
-<div class="abs" style="left:${u(24)};right:${u(24)};top:${u(232)};height:${u(60)}">
-<div class="row" style="gap:${u(8)};height:100%">
-<button class="p2 t7" data-tierfilter="0" style="${tier === 0 ? 'box-shadow:0 0 0 ' + u(4) + ' #E0BA6E;' : 'opacity:.72'}">الكل</button>
+<div class="abs" style="left:${u(24)};right:${u(24)};top:${u(232)};height:${u(60)};overflow-x:auto;overflow-y:hidden;white-space:nowrap;-webkit-overflow-scrolling:touch">
+<div class="row" style="gap:${u(8)};height:100%;flex-wrap:nowrap;width:max-content">
+<button class="p2 t7" data-tierfilter="0" style="flex:0 0 auto;white-space:nowrap;padding:0 ${u(14)};${tier === 0 ? 'box-shadow:0 0 0 ' + u(4) + ' #E0BA6E;' : 'opacity:.72'}">الكل</button>
 ${TIERS.map(chip).join('')}
 </div>
 </div>
 ${hero ? `
-<div class="p1 abs" style="left:${u(24)};right:${u(24)};top:${u(306)};height:${u(560)}"><div class="in" style="padding:${u(16)};display:flex;flex-direction:column;gap:${u(10)}">
+<div class="p1 abs" style="left:${u(24)};right:${u(24)};top:${u(302)};height:${u(524)}"><div class="in" style="padding:${u(16)};display:flex;flex-direction:column;gap:${u(10)}">
 <div style="display:flex;gap:${u(14)}">
-<div style="flex:0 0 auto;width:${u(230)};height:${u(340)};border:${u(3)} solid ${tierOf(hero.tier).color};border-radius:${u(10)};background-image:var(--art-hf${hero.art});background-size:contain;background-position:50% 100%;background-repeat:no-repeat;background-color:rgba(0,0,0,.3)"></div>
+<div style="flex:0 0 auto;width:${u(196)};height:${u(288)};border:${u(3)} solid ${tierOf(hero.tier).color};border-radius:${u(10)};background-image:var(--art-hf${hero.art});background-size:contain;background-position:50% 100%;background-repeat:no-repeat;background-color:rgba(0,0,0,.3)"></div>
 <div style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:${u(8)}">
 <b class="t3">${hero.name}</b>
 <span class="t7" style="color:${tierOf(hero.tier).color}">${tierOf(hero.tier).name} · ${hero.cls}</span>
@@ -2198,11 +2198,11 @@ ${hero ? `
 <button class="p2 t6" data-heroclose="1" style="flex:0 0 30%;height:${u(96)}">إغلاق</button>
 </div>
 </div></div>` : ''}
-<div class="abs row" style="left:${u(24)};right:${u(24)};top:${hero ? u(880) : u(310)};height:${u(76)};justify-content:space-between;align-items:center">
+<div class="abs row" style="left:${u(24)};right:${u(24)};top:${hero ? u(840) : u(310)};height:${u(76)};justify-content:space-between;align-items:center">
 <span class="t7">الميدان ${act.length}/3 · الأبطال المتاحون ${all.length} من ${HEROES.length}</span>
 <button class="p2 t7" data-act="stable" style="flex:0 0 auto;height:${u(76)};padding:0 ${u(22)}">الإسطبل والتدريب</button>
 </div>
-<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${hero ? u(966) : u(376)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(10)}">
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${hero ? u(928) : u(376)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(10)}">
 ${shown.length ? shown.map(row).join('') : `<div class="p1"><div class="in" style="padding:${u(20)}"><span class="t7" style="opacity:.8">لا أبطال بهذه الرتبة بعد</span></div></div>`}
 </div>
 `;
