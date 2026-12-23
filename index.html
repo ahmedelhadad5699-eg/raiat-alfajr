@@ -1848,7 +1848,7 @@ __reg['screens'].Sound=Sound;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -2037,6 +2037,13 @@ function paintBadge() {
 const n = unread(st);
 document.querySelectorAll('[data-go="mail"] .bdg').forEach(b => { b.textContent = n ? String(n) : ''; b.style.display = n ? '' : 'none'; });
 }
+function markOwned() {
+const o = own(st);
+document.querySelectorAll('.wmk.city').forEach(b => {
+const id = (b.dataset.world || '').split(':')[1];
+b.classList.toggle('own', !!o[id]);
+});
+}
 function paintMarches() {
 const host = document.getElementById('marchl'); if (!host) return;
 const home = castleOf(st);
@@ -2177,7 +2184,7 @@ else if (def) toast('هزيمة في ' + def.report.place + ' — رجعت ال�
 else if (fought.some(f => f.type === 'return')) toast('رجعت قواتك');
 if (screen === 'map') paintMarches();
 }
-if (screen === 'map') paintMarches();
+if (screen === 'map') { paintMarches(); markOwned(); }
 }, 1000);
 window.addEventListener('beforeunload', () => save(st));
 document.addEventListener('click', e => {
