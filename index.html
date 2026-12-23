@@ -87,14 +87,14 @@ text-shadow:0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.7)}
 .citybg{position:absolute;inset:0;background-image:var(--art-city);background-size:cover;background-position:50% 50%}
 .citybg:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,23,35,.5),rgba(11,23,35,0) 22%,rgba(11,23,35,0) 70%,rgba(11,23,35,.8))}
 .mapvig{background:radial-gradient(120% 80% at 50% 45%,transparent 45%,rgba(33,26,25,.5) 100%);pointer-events:none;z-index:3}
-.sheet{position:absolute;left:calc(24 * var(--u));right:calc(24 * var(--u));bottom:calc(200 * var(--u));z-index:40;display:none}
+.sheet{position:absolute;left:calc(24 * var(--u));right:calc(24 * var(--u));bottom:calc(200 * var(--u));z-index:2100;display:none}
 .sheet.on{display:block}
 #sheet > .in{padding:calc(26 * var(--u)) calc(28 * var(--u)) calc(24 * var(--u))}
 #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(220 * var(--u));padding:calc(14 * var(--u)) calc(28 * var(--u));
 background:rgba(11,23,35,.94);box-shadow:inset 0 0 0 calc(3 * var(--u)) var(--gold);color:var(--ink);font-size:calc(42 * var(--u));
-border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:60;pointer-events:none}
+border-radius:calc(12 * var(--u));opacity:0;transition:opacity .18s;z-index:2200;pointer-events:none}
 #toast.on{opacity:1}
-.panel{position:absolute;inset:0;z-index:30;display:none;background:var(--umber)}
+.panel{position:absolute;inset:0;z-index:2000;display:none;background:var(--umber)}
 .panel.on{display:block}
 .scroller{overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .scroller::-webkit-scrollbar{display:none}
@@ -192,7 +192,7 @@ lv: { qasr: 1, stables: 1, grain: 1, wood: 1, stone: 1, gold: 1, barracks: 1, ac
 troops: { lancer: 0, archer: 0, guardian: 0, mage: 0, sword: 0, banner: 0 },
 research: {},
 queue: [],
-own: {}, items: { teleport: 2 }, marches: [], castle: { x: 47, y: 52 }, palace: { holder: null, points: 0, weekEnds: 0 },
+own: {}, gar: {}, mail: [], items: { teleport: 2 }, marches: [], castle: { x: 47, y: 52 }, palace: { holder: null, points: 0, weekEnds: 0 },
 savedAt: 0,
 };
 const CAP = lv => 8000 + lv * 4000;
@@ -217,7 +217,7 @@ function marches(s) { return s.marches || (s.marches = []); }
 function canOccupy(s, id) {
 const c = WORLD.cities.find(x => x.id === id); if (!c) return { ok: false, why: 'مدينة غير معروفة' };
 if (own(s)[id]) return { ok: false, why: 'المدينة لك بالفعل' };
-if (power(s) < c.power) return { ok: false, why: 'قوتك ' + fmt(power(s)) + ' والمطلوب ' + fmt(c.power) };
+if (!totalTroops(s)) return { ok: false, why: 'مفيش قوات في البيت — درّب جيش الأول' };
 return { ok: true, why: '' };
 }
 function canTakeCapital(s, id) {
@@ -362,11 +362,152 @@ if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M';
 if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K';
 return String(n);
 }
+const TROOP = {
+sword:    { name: 'مشاة',        atk: 12, def: 10, hp: 22, cost: [50, 25, 0, 1] },
+archer:   { name: 'رماة',        atk: 15, def: 6,  hp: 18, cost: [45, 35, 8, 1] },
+guardian: { name: 'حراس',        atk: 8,  def: 17, hp: 30, cost: [60, 30, 15, 2] },
+lancer:   { name: 'فرسان',       atk: 18, def: 9,  hp: 26, cost: [80, 50, 15, 3] },
+mage:     { name: 'سحرة',        atk: 20, def: 5,  hp: 16, cost: [70, 60, 25, 4] },
+banner:   { name: 'حاملو الراية', atk: 6,  def: 13, hp: 24, cost: [50, 40, 8, 2] },
+};
+const COUNTER = { lancer: 'archer', archer: 'guardian', guardian: 'lancer' };
+function totalTroops(s) { let n = 0; for (const k in (s.troops || {})) n += s.troops[k] || 0; return n; }
+function armyCap(s) { return 60 + 20 * (s.lv.barracks || 1) + 15 * (s.lv.stables || 1) + 10 * (s.lv.qasr || 1); }
+function troopPower(t) { let n = 0; for (const k in t) n += (t[k] || 0) * TROOP[k].atk; return n; }
+function train(s, type, n) {
+const t = TROOP[type]; if (!t) return { ok: false, why: 'نوع غير معروف' };
+n = Math.floor(n); if (n <= 0) return { ok: false, why: 'اختر عدداً' };
+const room = armyCap(s) - totalTroops(s);
+if (room <= 0) return { ok: false, why: 'الجيش وصل سعته — طوّر الثكنات أو الإسطبل' };
+n = Math.min(n, room);
+const cost = t.cost.map(c => c * n);
+if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
+pay(s.res, cost);
+s.troops[type] = (s.troops[type] || 0) + n;
+return { ok: true, n, cost };
+}
+function garrison(s, id) {
+const g = s.gar || (s.gar = {});
+if (g[id]) return g[id];
+const p = findPlace(id);
+if (!p) return {};
+const units = Math.round((p.power || 0) / 26);
+const mix = { sword: .4, archer: .3, guardian: .2, lancer: .1 };
+const out = {};
+for (const k in mix) out[k] = Math.round(units * mix[k]);
+return out;
+}
+function setGarrison(s, id, t) { (s.gar || (s.gar = {}))[id] = t; }
+const sumT = t => { let n = 0; for (const k in t) n += t[k] || 0; return n; };
+const dominant = t => { let best = null, n = -1; for (const k in t) if ((t[k] || 0) > n) { n = t[k]; best = k; } return best; };
+function strike(t, foe, wallLv, attacking) {
+const dom = dominant(foe);
+let v = 0;
+for (const k in t) {
+const d = TROOP[k]; if (!d) continue;
+const bonus = COUNTER[k] && COUNTER[k] === dom ? 1.5 : 1;
+v += (t[k] || 0) * (attacking ? d.atk : d.def) * bonus;
+}
+return Math.round(v * (attacking ? 1 : 1 + 0.04 * (wallLv || 0)));
+}
+function spread(t, n) {
+const out = {}, keys = Object.keys(t).filter(k => t[k] > 0);
+const total = sumT(t);
+if (!total || n <= 0) return out;
+let left = Math.min(n, total);
+keys.forEach((k, i) => {
+const share = i === keys.length - 1 ? left : Math.min(t[k], Math.round(n * t[k] / total));
+out[k] = share; left -= share;
+});
+return out;
+}
+const minus = (a, b) => { const o = {}; for (const k in a) o[k] = Math.max(0, (a[k] || 0) - (b[k] || 0)); return o; };
+function resolveBattle(attackers, defenders, wallLv) {
+let A = { ...attackers }, D = { ...defenders };
+const a0 = sumT(A), d0 = sumT(D);
+const lostA = {}, lostD = {}, rounds = [];
+let broke = false;
+for (let r = 1; r <= 8; r++) {
+if (!sumT(A) || !sumT(D)) break;
+const sa = strike(A, D, 0, true), sd = strike(D, A, wallLv, false);
+const kd = Math.min(sumT(D), Math.round(sa / 24)), ka = Math.min(sumT(A), Math.round(sd / 24));
+const ld = spread(D, kd), la = spread(A, ka);
+for (const k in ld) { lostD[k] = (lostD[k] || 0) + ld[k]; }
+for (const k in la) { lostA[k] = (lostA[k] || 0) + la[k]; }
+D = minus(D, ld); A = minus(A, la);
+rounds.push({ r, sa, sd, kd, ka });
+if (sumT(A) > 0 && sumT(A) <= Math.floor(a0 * 0.35)) { broke = true; break; }
+}
+const win = sumT(D) === 0 && sumT(A) > 0;
+return { win, broke, rounds, a0, d0, lostA, lostD, survivors: A, left: D, aLeft: sumT(A), dLeft: sumT(D) };
+}
+function marchDist(a, b) { return Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)); }
+function marchSeconds(dist) { return Math.max(20, Math.round(20 + dist * 6)); }
+function startMarch(s, target, troops) {
+const p = target.kind === 'palace' ? WORLD.palace : findPlace(target.id);
+if (!p) return { ok: false, why: 'هدف غير معروف' };
+const send = {};
+let n = 0;
+for (const k in troops) { const c = Math.max(0, Math.floor(troops[k] || 0)); if (c > 0) { send[k] = Math.min(c, s.troops[k] || 0); n += send[k]; } }
+if (!n) return { ok: false, why: 'اختر قوات للمسير' };
+const dist = marchDist(s.castle || { x: 47, y: 52 }, p);
+const secs = marchSeconds(dist);
+for (const k in send) s.troops[k] -= send[k];
+const m = {
+id: 'm' + Date.now().toString(36), kind: target.kind, target: { kind: target.kind, id: p.id, name: p.name },
+troops: send, phase: 'out', sentAt: Date.now(), arriveAt: Date.now() + secs * 1000, travel: secs * 1000, dist,
+};
+marches(s).push(m);
+return { ok: true, march: m, secs };
+}
+function resolveMarches(s) {
+const now = Date.now(), out = [];
+const keep = [];
+for (const m of marches(s)) {
+if (m.arriveAt > now) { keep.push(m); continue; }
+if (m.phase === 'back') {
+for (const k in m.troops) s.troops[k] = (s.troops[k] || 0) + (m.troops[k] || 0);
+out.push({ type: 'return', march: m });
+continue;
+}
+const def = garrison(s, m.target.id);
+const wallLv = m.target.kind === 'city' ? 3 : m.target.kind === 'cap' ? 8 : 10;
+const b = resolveBattle(m.troops, def, wallLv);
+const report = {
+id: 'r' + Date.now().toString(36) + Math.floor(Math.random() * 99),
+ts: now, kind: 'battle', place: m.target.name, placeId: m.target.id, targetKind: m.target.kind,
+sent: m.troops, lost: b.lostA, enemy: def, enemyLost: b.lostD,
+a0: b.a0, d0: b.d0, rounds: b.rounds.length, win: b.win, read: false,
+};
+mail(s).unshift(report);
+if (b.win) {
+if (m.target.kind === 'city') { own(s)[m.target.id] = 'player'; setGarrison(s, m.target.id, b.survivors); }
+else setGarrison(s, m.target.id, {});
+out.push({ type: 'victory', march: m, report });
+} else {
+setGarrison(s, m.target.id, b.left);
+const left = b.aLeft;
+if (left > 0) {
+m.troops = b.survivors; m.phase = 'back'; m.arriveAt = now + m.travel;
+keep.push(m);
+}
+out.push({ type: 'defeat', march: m, report, back: left > 0 });
+}
+}
+s.marches = keep;
+if (mail(s).length > 60) s.mail = mail(s).slice(0, 60);
+return out;
+}
+function mail(s) { return s.mail || (s.mail = []); }
+function unread(s) { return mail(s).filter(r => !r.read).length; }
+function readMail(s) { mail(s).forEach(r => { r.read = true; }); }
 __reg['sim'].RATE=RATE;
 __reg['sim'].BUILD=BUILD;
 __reg['sim'].WORLD=WORLD;
 __reg['sim'].palaceInfo=palaceInfo;
 __reg['sim'].findPlace=findPlace;
+__reg['sim'].TROOP=TROOP;
+__reg['sim'].COUNTER=COUNTER;
 __reg['sim'].own=own;
 __reg['sim'].cards=cards;
 __reg['sim'].marches=marches;
@@ -393,6 +534,20 @@ __reg['sim'].enqueue=enqueue;
 __reg['sim'].msLeft=msLeft;
 __reg['sim'].fmtTime=fmtTime;
 __reg['sim'].fmt=fmt;
+__reg['sim'].totalTroops=totalTroops;
+__reg['sim'].armyCap=armyCap;
+__reg['sim'].troopPower=troopPower;
+__reg['sim'].train=train;
+__reg['sim'].garrison=garrison;
+__reg['sim'].setGarrison=setGarrison;
+__reg['sim'].resolveBattle=resolveBattle;
+__reg['sim'].marchDist=marchDist;
+__reg['sim'].marchSeconds=marchSeconds;
+__reg['sim'].startMarch=startMarch;
+__reg['sim'].resolveMarches=resolveMarches;
+__reg['sim'].mail=mail;
+__reg['sim'].unread=unread;
+__reg['sim'].readMail=readMail;
 })();
 __reg['art']={};
 (()=>{const exports=__reg['art'];
@@ -650,7 +805,7 @@ __reg['art'].openings=openings;
 })();
 __reg['ui']={};
 (()=>{const exports=__reg['ui'];
-const {WORLD} = __reg['sim'];
+const {WORLD, TROOP, COUNTER, totalTroops, armyCap, garrison, marchDist, marchSeconds} = __reg['sim'];
 const u = n => `calc(${n} * var(--u))`;
 const R = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)}`;
 const RB = (x, w, h, b) => `left:${u(x)};bottom:${u(b)};width:${u(w)};height:${u(h)}`;
@@ -859,6 +1014,7 @@ ${PLATES.map(p => `<div class="abs" style="left:${p.x}%;top:${p.y}%;width:${p.w}
 <span class="maplbl" style="font-size:calc(${p.fs} * var(--u))">${p.t}</span></div>`).join('')}
 ${WORLD.cities.map(c => `<button class="wmk city" style="left:${c.x}%;top:${c.y}%" data-world="city:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
 ${WORLD.capitals.map(c => `<button class="wmk cap" style="left:${c.x}%;top:${c.y}%" data-world="cap:${c.id}" aria-label="${c.name}"><i class="wmkd"></i></button>`).join('')}
+<div id="marchl" class="abs" style="left:0;top:0;width:100%;height:100%;pointer-events:none"></div>
 <button class="wpalace" style="left:${WORLD.palace.x}%;top:${WORLD.palace.y}%" data-world="palace:palace" aria-label="قصر المملكة">
 <i class="wmkd"></i>
 <span class="wpart"></span>
@@ -890,11 +1046,12 @@ const KIND = { city: 'مدينة', cap: 'عاصمة', palace: 'قصر الممل
 function worldSheet(kind, p, st, chk, extra) {
 const mine = kind === 'city' && (st.own || {})[p.id];
 const head = kind === 'palace' ? 'قصر المملكة' : p.name;
+const gTot = Object.keys(garrison(st, p.id)).reduce((a, k) => a + (garrison(st, p.id)[k] || 0), 0);
 const rows = kind === 'palace'
 ? [['الحالة', p.holder ? 'تحت سيطرة ' + p.holder : 'مفتوح للتنافس'], ['نقطة التحالف', fmt(p.points || 0)], ['المطلوب', fmt(WORLD.palace.req)], ['الموسم', 'ينتهي خلال ' + (p.weekEnds ? Math.max(0, Math.ceil((p.weekEnds - Date.now()) / 864e5)) : 7) + ' يوم']]
 : kind === 'cap'
-? [['المستوى', p.lv], ['حامية العاصمة', fmt(p.power)], ['قوة التحالف المطلوبة', fmt(p.req)], ['المالك', p.owner || 'لا أحد']]
-: [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(p.power)], ['الجزية', '+' + p.tax + ' ذهب/ساعة']];
+? [['المستوى', p.lv], ['حامية العاصمة', fmt(gTot)], ['قوة التحالف المطلوبة', fmt(p.req)], ['المالك', p.owner || 'لا أحد']]
+: [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(gTot)], ['الجزية', '+' + p.tax + ' ذهب/ساعة']];
 return `
 <div class="row" style="gap:${u(14)};align-items:flex-start">
 <div style="flex:1 1 auto;min-width:0">
@@ -908,7 +1065,7 @@ return `
 ${rows.map(([k, v]) => `<div class="p2" style="margin-top:${u(10)};height:${u(78)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
 <span class="t7" style="opacity:.8">${k}</span><b class="t6">${v}</b></div></div>`).join('')}
 <button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(112)};${chk.ok ? '' : 'opacity:.5'}" data-${kind}="${p.id}">
-${kind === 'city' ? (mine ? 'مدينتك' : chk.ok ? 'احتلال المدينة' : chk.why) : kind === 'cap' ? (chk.ok ? 'هجوم التحالف' : chk.why) : (chk.ok ? 'منافسة على القصر' : chk.why)}
+${kind === 'city' ? (mine ? 'مدينتك' : chk.ok ? 'مسير لاحتلال المدينة' : chk.why) : kind === 'cap' ? (chk.ok ? 'هجوم التحالف' : chk.why) : (chk.ok ? 'منافسة على القصر' : chk.why)}
 </button>
 ${extra || ''}`;
 }
@@ -920,6 +1077,79 @@ return `<div class="p1" style="margin-top:${u(14)}"><div class="in">
 <div class="row" style="gap:${u(12)};margin-top:${u(12)}">
 <button class="p3 t5" style="flex:1;height:${u(104)}" data-tp="1">نقل القلعة</button>
 <button class="p2 t5" style="flex:0 0 40%;height:${u(104)}" data-buycard="1">شراء ٢٥٠ ذهب</button>
+</div>`;
+}
+const sumT = t => { let n = 0; for (const k in t) n += t[k] || 0; return n; };
+const strikeOf = (t, foe) => {
+const dom = Object.keys(foe || {}).sort((a, b) => (foe[b] || 0) - (foe[a] || 0))[0];
+let v = 0;
+for (const k in t) if (TROOP[k]) v += (t[k] || 0) * TROOP[k].atk * (COUNTER[k] && COUNTER[k] === dom ? 1.5 : 1);
+return Math.round(v);
+};
+const defOf = (t, wallLv) => {
+let v = 0;
+for (const k in t) if (TROOP[k]) v += (t[k] || 0) * TROOP[k].def;
+return Math.round(v * (1 + 0.04 * (wallLv || 0)));
+};
+function marchSheet(place, kind, st, pick) {
+const home = st.troops || {};
+const def = garrison(st, place.id);
+const wall = kind === 'city' ? 3 : kind === 'cap' ? 8 : 10;
+const dist = marchDist(st.castle || { x: 47, y: 52 }, place);
+const secs = marchSeconds(dist);
+const sent = {}, chosen = {};
+for (const k in TROOP) { chosen[k] = Math.max(0, Math.min(home[k] || 0, pick[k] || 0)); if (chosen[k]) sent[k] = chosen[k]; }
+const n = sumT(chosen);
+const rows = Object.keys(TROOP).filter(k => (home[k] || 0) > 0).map(k => `
+<div class="p2" style="margin-top:${u(8)};height:${u(84)}"><div class="row" style="height:100%;padding:0 ${u(12)};gap:${u(8)}">
+<span class="t7" style="flex:1 1 auto;text-align:start">${TROOP[k].name}</span>
+<span class="t7" style="opacity:.7;flex:0 0 auto">${home[k]}</span>
+<button class="p2 t5" style="flex:0 0 auto;width:${u(64)};height:${u(64)};padding:0" data-mt="${k}" data-md="-10">−</button>
+<b class="t5" style="flex:0 0 auto;width:${u(64)};text-align:center">${chosen[k]}</b>
+<button class="p2 t5" style="flex:0 0 auto;width:${u(64)};height:${u(64)};padding:0" data-mt="${k}" data-md="10">+</button>
+</div></div>`).join('');
+const empty = Object.keys(TROOP).every(k => !(home[k] > 0));
+return `
+<div class="row" style="gap:${u(14)};align-items:flex-start">
+<div style="flex:1 1 auto;min-width:0">
+<b class="t2" style="display:block">مسير إلى ${place.name}</b>
+<span class="t7" style="display:block;margin-top:${u(4)}">${kind === 'cap' ? 'عاصمة' : kind === 'palace' ? 'قصر المملكة' : 'مدينة'} · حامية ${sumT(def)} · دفاع ${defOf(def, wall)}</span>
+</div>
+<button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
+<svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
+</button>
+</div>
+<div class="p2" style="margin-top:${u(12)};height:${u(78)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
+<span class="t7" style="opacity:.8">مدة المسير</span><b class="t6" dir="ltr">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</b></div></div>
+<div class="p2" style="margin-top:${u(8)};height:${u(78)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
+<span class="t7" style="opacity:.8">هجومك مقابل دفاعهم</span><b class="t6" dir="ltr">${strikeOf(sent, def)} / ${defOf(def, wall)}</b></div></div>
+${empty ? `<div class="p1" style="margin-top:${u(14)}"><div class="in"><div class="row" style="height:${u(120)};padding:0 ${u(16)}"><span class="t7" style="opacity:.85">مفيش قوات في المدينة — درّب من شاشة الأبطال الأول.</span></div></div></div>`
+: `<div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(8)} ${u(4)}">${rows}</div></div>`}
+<div class="t7" style="margin-top:${u(10)};opacity:.7;line-height:1.45;text-align:start">الرماح تغلب الرماة · الرماة تغلب الحراس · الحراس تغلب الرماح (+٥٠٪ هجوم)</div>
+<div class="row" style="gap:${u(12)};margin-top:${u(14)}">
+<button class="p2 t6" style="flex:0 0 32%;height:${u(104)}" data-mall="1">الكل</button>
+<button class="p3 t5" style="flex:1;height:${u(104)};${n && !empty ? '' : 'opacity:.5'}" data-mgo="1">أرسل المسير (${n})</button>
+</div>`;
+}
+const TNAME = k => (TROOP[k] ? TROOP[k].name : k);
+const listT = t => { const a = Object.keys(t || {}).filter(k => t[k] > 0).map(k => TNAME(k) + ' ' + t[k]); return a.length ? a.join(' · ') : '—'; };
+function mailScreen(st) {
+const m = st.mail || [];
+const card = r => `
+<div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
+<div class="row" style="gap:${u(10)};justify-content:space-between;align-items:center">
+<b class="t4" style="text-align:start">${r.win ? 'نصر في ' : 'هزيمة في '}${r.place}</b>
+<span class="t7" style="flex:0 0 auto;color:${r.win ? '#7BE3A2' : '#FF9A8A'}">${r.win ? 'المدينة تحت يدك' : 'انسحاب'}</span>
+</div>
+<div class="t7" style="margin-top:${u(8)};line-height:1.5;opacity:.9">جيشك: ${r.a0} · خسائرك: ${sumT(r.lost)} · خسائرهم: ${sumT(r.enemyLost)} من ${r.d0} · ${r.rounds} جولات</div>
+<div class="t7" style="margin-top:${u(4)};opacity:.72">أُرسل: ${listT(r.sent)}</div>
+<div class="t7" style="margin-top:${u(4)};opacity:.6" dir="ltr">${new Date(r.ts).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
+</div></div>`;
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1c2733 0%,#20232a 38%,#191513 62%,#0f0d0c 100%)"></div>
+${heading('البريد')}
+<div class="abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};overflow-y:auto;-webkit-overflow-scrolling:touch">
+${m.length ? m.map(card).join('') : `<div class="p1" style="margin-top:${u(20)}"><div class="in"><div class="row" style="height:${u(160)};padding:0 ${u(18)}"><span class="t6" style="opacity:.8">لا رسائل جديدة. أول تقرير معركة هيظهر هنا بعد أول مسير.</span></div></div></div>`}
 </div>`;
 }
 __reg['ui'].u=u;
@@ -935,6 +1165,8 @@ __reg['ui'].cityScreen=cityScreen;
 __reg['ui'].mapScreen=mapScreen;
 __reg['ui'].worldSheet=worldSheet;
 __reg['ui'].tpBar=tpBar;
+__reg['ui'].marchSheet=marchSheet;
+__reg['ui'].mailScreen=mailScreen;
 })();
 __reg['world']={};
 (()=>{const exports=__reg['world'];
@@ -1376,6 +1608,7 @@ __reg['world'].WorldMap=WorldMap;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
+const {TROOP, totalTroops, armyCap} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -1391,8 +1624,12 @@ const CHAMPS = [
 { n: 'سيف الفجر', t: 'السيف', d: 'الهجوم 1,320 · الدفاع 870' },
 { n: 'حامل الراية', t: 'الراية', d: 'الهجوم 980 · الدفاع 1,140' },
 ];
-function armyScreen(ci = 0) {
+const TYPE = ['lancer', 'archer', 'guardian', 'mage', 'sword', 'banner'];
+function armyScreen(ci = 0, st = null) {
 const c = CHAMPS[ci] || CHAMPS[0];
+const tk = TYPE[ci] || 'lancer', tp = TROOP[tk] || TROOP.lancer;
+const have = st ? (st.troops[tk] || 0) : 0, tot = st ? totalTroops(st) : 0, cap = st ? armyCap(st) : 0;
+const lvS = st ? (st.lv.stables || 1) : 1;
 const stat = (y, lb, val) => `
 <div class="p2 abs" style="${R(42, y, 216, 108)}">
 <div class="abs" style="left:${u(14)};right:${u(14)};top:${u(6)};height:${u(42)}"><span class="t7">${lb}</span></div>
@@ -1402,12 +1639,12 @@ return `
 <div class="abs" style="inset:0;background:linear-gradient(180deg,#1c2733 0%,#20232a 38%,#191513 62%,#0f0d0c 100%)"></div>
 <div class="abs" style="inset:0;background:radial-gradient(60% 34% at 50% 46%,rgba(214,169,90,.22),rgba(214,169,90,0) 70%)"></div>
 ${heading('الإسطبل', { right: IC.horse })}
-<div class="p2 abs ctr" style="${R(156, 108, 180, 72)}"><b class="t4">100</b></div>
-${stat(282, 'الهجوم', '1,250')}${stat(408, 'الدفاع', '980')}${stat(534, 'الصحة', '2,400')}${stat(660, 'السعة', '150')}
+<div class="p2 abs ctr" style="${R(156, 108, 180, 72)}"><b class="t4">${lvS}</b></div>
+${stat(282, 'الهجوم', String(tp.atk * 10))}${stat(408, 'الدفاع', String(tp.def * 10))}${stat(534, 'الصحة', String(tp.hp * 100))}${stat(660, 'السعة', String(cap))}
 <div class="p1 abs" style="${R(756, 252, 300, 210)}"><div class="in">
 <div class="abs" style="left:${u(16)};right:${u(16)};top:${u(12)};height:${u(44)}"><span class="t7">إجمالي القوات</span></div>
-<div class="abs" style="left:${u(16)};right:${u(16)};top:${u(56)};height:${u(66)}"><b class="t9">12,500</b></div>
-<div class="abs" style="left:${u(16)};right:${u(16)};top:${u(128)};height:${u(44)}"><span class="t7">القوات: ٥٠٠</span></div>
+<div class="abs" style="left:${u(16)};right:${u(16)};top:${u(56)};height:${u(66)}"><b class="t9">${tot}</b></div>
+<div class="abs" style="left:${u(16)};right:${u(16)};top:${u(128)};height:${u(44)}"><span class="t7">${tp.name}: ${have} · السعة ${cap}</span></div>
 </div></div>
 ${['horse', 'bow', 'shield', 'lance'].map((t, i) => `<button class="p5 abs" style="${R(912, 480 + i * 156, 144, 144)}" data-tier="${t}">${TIER[t]}</button>`).join('')}
 <div class="abs" style="left:0;right:0;top:${u(300)};bottom:${u(604)}">
@@ -1422,7 +1659,7 @@ ${CHAMPS.map((x, i) => `<button class="p5" style="width:${u(132)};height:${u(132
 </div>
 <div class="p1 abs" style="${RB(24, 1032, 552, 24)}"><div class="in">
 <div class="p2 abs" style="left:${u(24)};top:${u(24)};width:${u(984)};height:${u(84)}">
-<div class="row" style="height:100%;padding:0 ${u(18)}"><span class="t3">التكلفة: 1,200 حبوب · 800 خشب</span></div>
+<div class="row" style="height:100%;padding:0 ${u(18)}"><span class="t3">التكلفة للوحدة: ${tp.cost[0]} حبوب · ${tp.cost[1]} خشب${tp.cost[3] ? ' · ' + tp.cost[3] + ' ذهب' : ''}</span></div>
 </div>
 <div class="p2 abs" style="left:${u(24)};top:${u(132)};width:${u(984)};height:${u(144)}">
 <button class="p5 abs" style="left:${u(12)};top:${u(0)};width:${u(120)};height:${u(144)};border:0;background:none;box-shadow:none" data-qty="-1">
@@ -1435,10 +1672,10 @@ ${CHAMPS.map((x, i) => `<button class="p5" style="width:${u(132)};height:${u(132
 <div class="p7 abs" style="left:${u(156)};right:${u(156)};bottom:${u(18)}"><b style="width:42%"></b></div>
 </div>
 <div class="p2 abs" style="left:${u(24)};top:${u(300)};width:${u(984)};height:${u(72)}">
-<div class="row" style="height:100%;padding:0 ${u(18)}"><span class="t3">مدة التدريب: 00:15:00</span></div>
+<div class="row" style="height:100%;padding:0 ${u(18)}"><span class="t3">الوحدة: ${tp.name} · هجوم ${tp.atk} · دفاع ${tp.def}</span></div>
 </div>
 <button class="p3 abs t5" style="left:${u(24)};top:${u(384)};width:${u(480)};height:${u(144)}" data-act="train">تدريب</button>
-<button class="p4 abs t5" style="left:${u(528)};top:${u(384)};width:${u(480)};height:${u(144)}" data-act="instant">تدريب فوري</button>
+<button class="p4 abs t5" style="left:${u(528)};top:${u(384)};width:${u(480)};height:${u(144)}" data-act="march">تجهيز مسير</button>
 </div></div>`;
 }
 const GROWS = [
@@ -1560,8 +1797,8 @@ __reg['screens'].Sound=Sound;
 })();
 __reg['app']={};
 (()=>{const exports=__reg['app'];
-const {cityScreen, mapScreen, worldSheet, tpBar, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo} = __reg['sim'];
+const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, u, R} = __reg['ui'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist} = __reg['sim'];
 const {armyScreen, allianceScreen, researchScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
@@ -1578,7 +1815,6 @@ sites: [
 { x: 800, y: 430, kind: 'ruin', name: 'برج الصمت' },
 { x: 200, y: 460, kind: 'camp', name: 'خيام الشمال' },
 ],
-marches: [{ from: { x: 520, y: 470 }, to: { x: 300, y: 330 }, phase: 0 }],
 };
 const st = Object.assign(load() || newState(), WORLD);
 const ICON = {
@@ -1588,6 +1824,8 @@ stone: '<svg viewBox="0 0 96 96"><path d="M18 62l12-22 20-4 12 18-8 16z" fill="#
 gold: '<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="30" fill="#D5A64B" stroke="#795321" stroke-width="4"/><path d="M48 34v28M40 42h16M40 54h16" stroke="#795321" stroke-width="4"/></svg>',
 };
 let world = null, screen = 'city', snd = new Sound(), qty = 100, champ = 0;
+let marchMode = false, marchTarget = null, pick = {};
+const TYPE = ['lancer', 'archer', 'guardian', 'mage', 'sword', 'banner'];
 function paintRes() {
 const map = { food: fmt(st.res.food), wood: fmt(st.res.wood), stone: fmt(st.res.stone), gold: fmt(st.res.gold), power: fmt(power(st)) };
 document.querySelectorAll('[data-res]').forEach(el => { const v = map[el.dataset.res]; if (v) el.textContent = v; });
@@ -1671,14 +1909,14 @@ document.head.appendChild(l);
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ) : name === 'alliance' ? allianceScreen() : researchScreen();
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'alliance' ? allianceScreen() : name === 'mail' ? mailScreen(st) : researchScreen();
 host.classList.add('on');
 snd.open();
 }
 function closePanel() { $('#panel').classList.remove('on'); $('#panel').innerHTML = ''; }
 function go(name) {
 if (name === 'army' || name === 'alliance' || name === 'research') { openPanel(name); return; }
-if (name === 'mail') { closePanel(); toast('لا رسائل جديدة'); return; }
+if (name === 'mail') { openPanel('mail'); readMail(st); save(st); paintBadge(); return; }
 closePanel();
 screen = name === 'map' ? 'map' : 'city';
 document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + screen));
@@ -1724,6 +1962,7 @@ $('#sheet').classList.add('on');
 snd.open();
 }
 function openWorld(kind, id) {
+if (marchMode && kind === 'city') { openMarch(kind, id); return; }
 const p = kind === 'palace' ? palaceState(st) : findPlace(id);
 if (!p) return toast('مكان غير معروف');
 const src = kind === 'palace' ? palaceInfo() : p;
@@ -1731,6 +1970,38 @@ const chk = kind === 'city' ? canOccupy(st, id) : kind === 'cap' ? canTakeCapita
 $('#sheet-in').innerHTML = worldSheet(kind, { ...src, ...(kind === 'palace' ? p : {}) }, st, chk);
 $('#sheet').classList.add('on');
 snd.open();
+}
+function openMarch(kind, id) {
+const p = findPlace(id); if (!p) return toast('هدف غير معروف');
+marchTarget = { kind, id };
+pick = {};
+for (const k in st.troops) pick[k] = 0;
+paintMarch();
+$('#sheet').classList.add('on'); snd.open();
+}
+function paintMarch() {
+const p = findPlace(marchTarget.id); if (!p) return;
+$('#sheet-in').innerHTML = marchSheet(p, marchTarget.kind, st, pick);
+}
+function paintBadge() {
+const n = unread(st);
+document.querySelectorAll('[data-go="mail"] .bdg').forEach(b => { b.textContent = n ? String(n) : ''; b.style.display = n ? '' : 'none'; });
+}
+function paintMarches() {
+const host = document.getElementById('marchl'); if (!host) return;
+const home = st.castle || { x: 47, y: 52 };
+const now = Date.now();
+host.innerHTML = (st.marches || []).map(m => {
+const p = findPlace(m.target.id); if (!p) return '';
+const a = m.phase === 'back' ? p : home, b = m.phase === 'back' ? home : p;
+const t = Math.max(0, Math.min(1, (now - (m.arriveAt - m.travel)) / Math.max(1, m.travel)));
+const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+const left = Math.max(0, Math.ceil((m.arriveAt - now) / 1000));
+return `<div class="abs" style="left:${x}%;top:${y}%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none">
+<i style="display:block;width:${u(26)};height:${u(26)};border-radius:50%;background:radial-gradient(circle at 34% 30%,#FFF2C8,#D5A64B 58%,#7A4E17);box-shadow:0 0 0 ${u(3)} rgba(36,24,10,.85),0 0 ${u(12)} rgba(255,214,120,.6)"></i>
+<b class="t7" style="margin-top:${u(4)};padding:${u(2)} ${u(8)};border-radius:${u(8)};background:rgba(24,12,8,.72);color:#FFE7C4" dir="ltr">${m.phase === 'back' ? '↩ ' : ''}${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>
+</div>`;
+}).join('');
 }
 function toast(msg) {
 const t = $('#toast'); if (!t) return; t.textContent = msg; t.classList.add('on');
@@ -1770,8 +2041,25 @@ const oc = e.target.closest('[data-city]');
 if (oc) {
 const r = canOccupy(st, oc.dataset.city);
 if (!r.ok) return toast(r.why);
-st.own[oc.dataset.city] = 'player'; save(st); $('#sheet').classList.remove('on');
-toast('المدينة بقت تحت يدك'); return;
+$('#sheet').classList.remove('on');
+openMarch('city', oc.dataset.city); return;
+}
+const mt = e.target.closest('[data-mt]');
+if (mt) {
+const k = mt.dataset.mt, d = Number(mt.dataset.md) || 0;
+pick[k] = Math.max(0, Math.min(st.troops[k] || 0, (pick[k] || 0) + d));
+paintMarch(); return;
+}
+const mall = e.target.closest('[data-mall]');
+if (mall) { for (const k in st.troops) pick[k] = st.troops[k] || 0; paintMarch(); return; }
+const mgo = e.target.closest('[data-mgo]');
+if (mgo) {
+const r = startMarch(st, marchTarget, pick);
+if (!r.ok) return toast(r.why);
+save(st); marchMode = false; $('#sheet').classList.remove('on');
+paintMap(); go('map'); paintMarches();
+toast('المسير بدأ — يوصل بعد ' + fmtTime(r.secs * 1000));
+return;
 }
 const cp = e.target.closest('[data-cap]');
 if (cp) {
@@ -1810,16 +2098,36 @@ if (tc) { tpMode = false; paintMap(); return; }
 const act = e.target.closest('[data-act]');
 if (act) {
 const a = act.dataset.act;
-if (a === 'train') return toast('بدأ تدريب ' + qty + ' وحدة');
-if (a === 'instant') return toast('تدريب فوري — 120 ذهب');
+if (a === 'train') {
+const r = train(st, TYPE[champ] || 'lancer', qty);
+if (!r.ok) return toast(r.why);
+save(st); openPanel('army'); paintRes(); snd.build();
+toast('اتدرّب ' + r.n + ' ' + TROOP[TYPE[champ] || 'lancer'].name);
+return;
+}
+if (a === 'march') {
+if (!totalTroops(st)) return toast('مفيش قوات — درّب الأول');
+marchMode = true; closePanel(); go('map');
+toast('اختر مدينة على الخريطة'); return;
+}
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
 });
 setInterval(() => {
 const done = tick(st, 1000);
+const fought = resolveMarches(st);
 if (done.length) { save(st); paintCity(); done.forEach(j => toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id))); }
 else paintRes();
+if (fought.length) {
+save(st); paintBadge(); paintRes();
+const vic = fought.find(f => f.type === 'victory'), def = fought.find(f => f.type === 'defeat');
+if (vic) toast('نصر! ' + vic.report.place + ' بقت تحت يدك');
+else if (def) toast('هزيمة في ' + def.report.place + ' — رجعت الباقي');
+else if (fought.some(f => f.type === 'return')) toast('رجعت قواتك');
+if (screen === 'map') paintMarches();
+}
+if (screen === 'map') paintMarches();
 }, 1000);
 window.addEventListener('beforeunload', () => save(st));
 document.addEventListener('click', e => {
