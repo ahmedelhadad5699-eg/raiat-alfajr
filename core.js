@@ -291,6 +291,7 @@ function tick(s, dtMs) {
   s.queue = s.queue.filter(j => {
     if (j.end <= now) {
       s.lv[j.id] = Math.max(s.lv[j.id] || 1, (s.lv[j.id] || 1)) + (j.kind === 'build' ? 1 : 0);
+      if (j.kind === 'build') bump(s, 'build', 1);
       done.push(j);
       return false;
     }
@@ -460,6 +461,7 @@ function startMarch(s, target, troops) {
     troops: send, phase: 'out', sentAt: Date.now(), arriveAt: Date.now() + secs * 1000, travel: secs * 1000, dist,
   };
   marches(s).push(m);
+  bump(s, 'march', 1);
   return { ok: true, march: m, secs };
 }
 
@@ -487,6 +489,7 @@ function resolveMarches(s) {
     };
     mail(s).unshift(report);
     if (b.win) {
+      bump(s, 'wins', 1);
       if (m.target.kind === 'city') {
         own(s)[m.target.id] = 'player';
         setGarrison(s, m.target.id, b.survivors);
@@ -695,6 +698,7 @@ function resolveRallies(s) {
     form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
   });
   if (b.win) {
+    bump(s, 'wins', 1);
     if (r.target.kind === 'city') { own(s)[r.target.id] = 'player'; setGarrison(s, r.target.id, b.survivors); }
     else setGarrison(s, r.target.id, {});
   } else setGarrison(s, r.target.id, b.left);
@@ -779,6 +783,7 @@ function resolveTerritory(s) {
       setGarrison(s, c.id, b.left);
       mail(s).unshift({ id: rid(), ts: now, kind: 'counter', place: p.name, placeId: c.id, win: true,
         sent: foe, enemy: mine, lost: b.lostA, enemyLost: b.lostD, a0: b.a0, d0: b.d0, rounds: b.rounds.length, log: b.rounds, read: false });
+      bump(s, 'wins', 1);
       out.push({ type: 'defended', id: c.id, name: p.name });
     }
   }
@@ -818,16 +823,69 @@ function attackLog(s, n) {
 /* ---------- quests ----------
    Objectives read the real state: building levels, the army, battles won, land
    held, research levels. Progress is kept as a peak so a lost battle never
-   takes a finished objective back, and a reward is paid exactly once. */
-const QUESTS = [
-  { id: 'builder', name: 'باني المدينة', desc: 'ارتقِ ستة مستويات في مباني مدينتك', need: 6,   of: 'build',    reward: [400, 300, 200, 40] },
-  { id: 'army',    name: 'جيشك الأول',   desc: 'درّب مئة مقاتل في جيشك',            need: 100, of: 'troops',   reward: [600, 400, 200, 30] },
-  { id: 'victory', name: 'أول نصر',      desc: 'انتصر في معركة واحدة',              need: 1,   of: 'wins',     reward: [300, 300, 200, 60] },
-  { id: 'land',    name: 'أرض تحت يدك',  desc: 'ثبّت مدينة واحدة تحت يدك',           need: 1,   of: 'held',     reward: [500, 400, 300, 80] },
-  { id: 'scholar', name: 'عالم',         desc: 'أنهِ ثلاثة مستويات بحث',             need: 3,   of: 'research', reward: [400, 400, 300, 50] },
+   takes a finished objective back. Daily and weekly quests read a counter of
+   what actually happened in the period, so their bar resets by itself. Every
+   reward is paid once per claim id (a repeatable quest gets one id per day or
+   per week), and the claim id is recorded in a ledger. */
+const QTYPES = [
+  { id: 'main',        name: 'المهام الرئيسية' },
+  { id: 'daily',       name: 'مهام اليوم' },
+  { id: 'weekly',      name: 'مهام الأسبوع' },
+  { id: 'achievement', name: 'الإنجازات' },
 ];
+const QUESTS = [
+  { id: 'builder',  type: 'main', name: 'باني المدينة',  desc: 'ارتقِ ستة مستويات في مباني مدينتك', need: 6,   of: 'build',    reward: [400, 300, 200, 40] },
+  { id: 'army',     type: 'main', name: 'جيشك الأول',    desc: 'درّب مئة مقاتل في جيشك',            need: 100, of: 'troops',   reward: [600, 400, 200, 30], prereq: ['builder'] },
+  { id: 'victory',  type: 'main', name: 'أول نصر',       desc: 'انتصر في معركة واحدة',              need: 1,   of: 'wins',     reward: [300, 300, 200, 60], prereq: ['army'] },
+  { id: 'land',     type: 'main', name: 'أرض تحت يدك',   desc: 'ثبّت مدينة واحدة تحت يدك',           need: 1,   of: 'held',     reward: [500, 400, 300, 80], prereq: ['victory'] },
+  { id: 'scholar',  type: 'main', name: 'عالم',          desc: 'أنهِ ثلاثة مستويات بحث',             need: 3,   of: 'research', reward: [400, 400, 300, 50], prereq: ['land'] },
+
+  { id: 'dwin',     type: 'daily',  name: 'نصر اليوم',    desc: 'انتصر في معركة واحدة اليوم',        need: 1,   of: 'wins',   reward: [200, 150, 100, 20], repeat: 'daily' },
+  { id: 'dmarch',   type: 'daily',  name: 'مسير اليوم',   desc: 'أرسل مسيرتين اليوم',                need: 2,   of: 'march',  reward: [150, 150, 100, 15], repeat: 'daily' },
+  { id: 'dbuild',   type: 'daily',  name: 'عمل اليوم',    desc: 'أكمل مستوى بناء واحدًا اليوم',      need: 1,   of: 'build',  reward: [250, 200, 150, 20], repeat: 'daily' },
+
+  { id: 'wwin',     type: 'weekly', name: 'قائد الأسبوع', desc: 'انتصر في ثلاث معارك هذا الأسبوع',   need: 3,   of: 'wins',   reward: [900, 700, 500, 120], repeat: 'weekly' },
+  { id: 'wbuild',   type: 'weekly', name: 'معماري الأسبوع', desc: 'أكمل أربعة مستويات بناء هذا الأسبوع', need: 4, of: 'build', reward: [800, 800, 600, 100], repeat: 'weekly' },
+
+  { id: 'hold3',    type: 'achievement', name: 'سيد الثغور', desc: 'ثبّت ثلاث مدن تحت يدك',          need: 3,  of: 'held',   reward: [1200, 900, 700, 150], prereq: ['land'] },
+  { id: 'veteran',  type: 'achievement', name: 'محنّك',       desc: 'انتصر في عشر معارك',             need: 10, of: 'wins',   reward: [1500, 1200, 900, 200], prereq: ['victory'] },
+];
+
+const QDAY = 864e5;
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); const wd = (d.getDay() + 6) % 7; return d.getTime() - wd * QDAY; };
+const todayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+// one bump per real thing that happened, kept in a day bucket
+function bump(s, key, n = 1) {
+  const k = kstate(s), c = k.cnt || (k.cnt = {}), kk = dayKey(Date.now());
+  const b = c[kk] || (c[kk] = {});
+  b[key] = (b[key] || 0) + (n || 1);
+  const keys = Object.keys(c).sort();
+  while (keys.length > 21) delete c[keys.shift()];
+}
+function periodSum(s, key, period) {
+  const c = kstate(s).cnt || {};
+  const from = period === 'weekly' ? weekStart(Date.now()) : todayStart();
+  let n = 0;
+  for (const kk in c) {
+    const t = new Date(kk + 'T00:00:00').getTime();
+    if (t >= from) n += c[kk][key] || 0;
+  }
+  return n;
+}
+function periodTag(period) {
+  if (period === 'weekly') { const d = new Date(weekStart(Date.now())); return 'أسبوع ' + d.getDate() + '/' + (d.getMonth() + 1); }
+  return 'اليوم';
+}
+function claimId(q, t = Date.now()) {
+  if (!q.repeat) return q.id;
+  return q.id + (q.repeat === 'weekly' ? '@w' : '@d') + (q.repeat === 'weekly' ? weekStart(t) : dayKey(t));
+}
+
 function questState(s) {
-  const k = kstate(s), pk = k.peaks || (k.peaks = {}), claimed = k.claimed || (k.claimed = {});
+  const k = kstate(s), pk = k.peaks || (k.peaks = {}), claims = k.claims || (k.claims = {});
+  const legacy = k.claimed || {};
   const now = {
     build: Object.keys(s.lv || {}).reduce((n, id) => n + Math.max(0, (s.lv[id] || 1) - 1), 0),
     troops: totalTroops(s),
@@ -836,17 +894,27 @@ function questState(s) {
     research: Object.keys(s.research || {}).reduce((n, id) => n + (s.research[id] || 0), 0),
   };
   for (const key in now) pk[key] = Math.max(pk[key] || 0, now[key]);
+  const isClaimed = q => !!claims[claimId(q)] || (!q.repeat && !!legacy[q.id]);
   return QUESTS.map(q => {
-    const have = pk[q.of] || 0;
-    return { ...q, have, prog: Math.min(have, q.need), done: have >= q.need, claimed: !!claimed[q.id] };
+    const have = q.repeat ? periodSum(s, q.of, q.repeat) : (pk[q.of] || 0);
+    const missing = (q.prereq || []).filter(id => { const p = QUESTS.find(x => x.id === id); return p && !isClaimed(p); });
+    return {
+      ...q, have, prog: Math.min(have, q.need), done: have >= q.need,
+      claimed: isClaimed(q), locked: missing.length > 0,
+      prereqNames: missing.map(id => (QUESTS.find(x => x.id === id) || {}).name),
+      tag: q.repeat ? periodTag(q.repeat) : '',
+    };
   });
 }
 function claimQuest(s, id) {
   const q = questState(s).find(x => x.id === id);
   if (!q) return { ok: false, why: 'مهمة غير معروفة' };
-  if (q.claimed) return { ok: false, why: 'استلمت مكافأتها من قبل' };
+  if (q.locked) return { ok: false, why: 'تُفتح بعد: ' + q.prereqNames.join('، ') };
+  if (q.claimed) return { ok: false, why: q.repeat ? 'استلمت مكافأة ' + q.tag + ' من قبل' : 'استلمت مكافأتها من قبل' };
   if (!q.done) return { ok: false, why: 'المهمة لم تكتمل بعد' };
-  kstate(s).claimed[id] = true;
+  const k = kstate(s), claims = k.claims || (k.claims = {});
+  claims[claimId(q)] = true;
+  if (!q.repeat) k.claimed = Object.assign({}, k.claimed || {}, { [q.id]: true });
   const keys = ['food', 'wood', 'stone', 'gold'];
   for (let i = 0; i < 4; i++) s.res[keys[i]] = (s.res[keys[i]] || 0) + q.reward[i];
   return { ok: true, reward: q.reward };
@@ -1161,6 +1229,7 @@ __reg['sim'].HOUSE_NAMES=HOUSE_NAMES;
 __reg['sim'].HOLD_MS=HOLD_MS;
 __reg['sim'].COUNTER_DELAY=COUNTER_DELAY;
 __reg['sim'].PROTECT_MS=PROTECT_MS;
+__reg['sim'].QTYPES=QTYPES;
 __reg['sim'].QUESTS=QUESTS;
 __reg['sim'].TIERS=TIERS;
 __reg['sim'].HEROES=HEROES;
@@ -1251,6 +1320,9 @@ __reg['sim'].setProtection=setProtection;
 __reg['sim'].wallBonus=wallBonus;
 __reg['sim'].heldCities=heldCities;
 __reg['sim'].attackLog=attackLog;
+__reg['sim'].bump=bump;
+__reg['sim'].periodTag=periodTag;
+__reg['sim'].claimId=claimId;
 __reg['sim'].questState=questState;
 __reg['sim'].claimQuest=claimQuest;
 __reg['sim'].activeHeroes=activeHeroes;
