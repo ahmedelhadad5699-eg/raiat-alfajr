@@ -1911,14 +1911,14 @@ function worldSheet(kind, p, st, chk, extra) {
   const gTot = Object.keys(garrison(st, p.id)).reduce((a, k) => a + (garrison(st, p.id)[k] || 0), 0);
   const se = kind === 'palace' && st ? seasonOf(st) : null;
   const rows = kind === 'palace'
-    ? [['المرحلة', se ? (STAGE_NAME[se.stage] || se.stage) + ' · يتبقى ' + fmtTime(se.stageLeft) : '—'],
+    ? [['المرحلة', se ? (STAGE_NAME[se.stage] || se.stage) + ' · يتبقى <span data-cd="' + (Date.now() + se.stageLeft) + '">…</span>' : '—'],
        ['نقاطك هذا الموسم', se ? fmt(se.points) : '0'],
        ['المطلوب', fmt(worldOf(st).palace.req)],
        ['المالك', (se && se.holder) ? se.holder : 'لا أحد']]
     : kind === 'cap'
       ? [['المستوى', p.lv], ['حامية العاصمة', fmt(gTot)], ['قوة التحالف المطلوبة', fmt(p.req)], ['المالك', p.owner || 'لا أحد']]
       : [['المستوى', p.lv], ['السيد', mine ? 'أنت' : p.lord], ['الحامية', fmt(gTot)],
-         holdLeft(st, p.id) ? ['التثبيت', 'يتبقى ' + fmtTime(holdLeft(st, p.id))] : ['الجزية', mine ? '+' + Math.round(p.tax * 0.4) + ' ذهب/يوم' : '—']];
+         holdLeft(st, p.id) ? ['التثبيت', 'يتبقى <span data-cd="' + (Date.now() + holdLeft(st, p.id)) + '">…</span>'] : ['الجزية', mine ? '+' + Math.round(p.tax * 0.4) + ' ذهب/يوم' : '—']];
   return `
     <div class="row" style="gap:${u(14)};align-items:flex-start">
       <div style="flex:1 1 auto;min-width:0">
