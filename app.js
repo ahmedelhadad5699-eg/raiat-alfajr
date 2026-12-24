@@ -465,23 +465,132 @@ ${locked ? 'filter:grayscale(.5) brightness(.8);' : ''}">
 </div>
 </div></div>`;
 }
+const AUDIO_KEY = 'raiat.audio';
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
+const MUSIC = {
+city:   { root: 57, steps: [0, 7, 12, 7, 5, 12], beat: 0.62, wave: 'sine',     vol: .085, bass: 45 },
+map:    { root: 53, steps: [0, 5, 7, 12, 7, 5], beat: 0.52, wave: 'sine',     vol: .075, bass: 41 },
+battle: { root: 50, steps: [0, 3, 0, 5, 3, 0],   beat: 0.32, wave: 'triangle', vol: .065, bass: 38 },
+};
 class Sound {
-constructor() { this.ctx = null; this.on = true; }
+constructor() {
+this.ctx = null; this.scene = null; this.step = 0; this.nextAt = 0; this.timer = null;
+this.cfg = { music: true, sfx: true, mvol: .5, svol: .7 };
+try { const raw = localStorage.getItem(AUDIO_KEY); if (raw) Object.assign(this.cfg, JSON.parse(raw)); } catch (e) { }
+}
+save() { try { localStorage.setItem(AUDIO_KEY, JSON.stringify(this.cfg)); } catch (e) { } }
 ensure() {
-if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
+if (!this.ctx) {
+try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+this.master = this.ctx.createGain(); this.master.gain.value = .9; this.master.connect(this.ctx.destination);
+this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = this.cfg.music ? this.cfg.mvol * .22 : 0; this.musicGain.connect(this.master);
+this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = this.cfg.sfx ? this.cfg.svol * .55 : 0; this.sfxGain.connect(this.master);
 }
-beep(f, d, t = 'sine', v = .05) {
-if (!this.on) return; this.ensure(); if (!this.ctx) return;
-const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-o.type = t; o.frequency.value = f; g.gain.value = v;
-o.connect(g); g.connect(this.ctx.destination);
-const n = this.ctx.currentTime; g.gain.setValueAtTime(v, n);
-g.gain.exponentialRampToValueAtTime(.0001, n + d);
-o.start(n); o.stop(n + d);
+if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { });
+return this.ctx;
 }
-tap() { this.beep(520, .06, 'triangle', .04); }
-open() { this.beep(660, .09, 'sine', .05); }
-build() { this.beep(420, .12, 'square', .04); setTimeout(() => this.beep(640, .14, 'square', .04), 90); }
+get on() { return this.cfg.sfx && this.cfg.svol > 0; }
+levels() {
+if (this.musicGain) this.musicGain.gain.value = this.cfg.music ? this.cfg.mvol * .22 : 0;
+if (this.sfxGain) this.sfxGain.gain.value = this.cfg.sfx ? this.cfg.svol * .55 : 0;
+}
+tone(f, d, type = 'sine', v = .3, delay = 0, dest = 'sfx') {
+const c = this.ensure(); if (!c || !this.on) return;
+const o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + delay;
+o.type = type; o.frequency.setValueAtTime(f, t0);
+g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + Math.min(.02, d * .2));
+g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+o.connect(g); g.connect(dest === 'music' ? this.musicGain : this.sfxGain);
+o.start(t0); o.stop(t0 + d + .02);
+}
+noise(d, v = .25, delay = 0) {
+const c = this.ensure(); if (!c || !this.on) return;
+const len = Math.max(1, Math.floor(c.sampleRate * d)), buf = c.createBuffer(1, len, c.sampleRate), ch = buf.getChannelData(0);
+for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+const src = c.createBufferSource(), g = c.createGain(), t0 = c.currentTime + delay;
+src.buffer = buf; g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+src.connect(g); g.connect(this.sfxGain); src.start(t0);
+}
+tap() { this.tone(520, .05, 'triangle', .18); }
+open() { this.tone(660, .08, 'sine', .2); this.tone(880, .1, 'sine', .12, .05); }
+close() { this.tone(420, .09, 'sine', .18); }
+refuse() { this.tone(220, .12, 'square', .16); this.tone(180, .14, 'square', .14, .09); }
+build() { this.tone(392, .1, 'square', .16); this.tone(523, .12, 'square', .16, .08); }
+done() { [523, 659, 784].forEach((f, i) => this.tone(f, .16, 'triangle', .18, i * .09)); }
+train() { this.tone(300, .06, 'square', .14); this.noise(.07, .1); this.tone(360, .07, 'square', .13, .06); }
+march() { this.tone(240, .16, 'sawtooth', .12); this.noise(.2, .12, .02); }
+arrive() { this.tone(330, .1, 'triangle', .16); this.tone(440, .12, 'triangle', .14, .1); }
+coin() { this.tone(1046, .07, 'square', .13); this.tone(1318, .1, 'square', .12, .06); }
+claim() { [659, 784, 988, 1318].forEach((f, i) => this.tone(f, .14, 'triangle', .16, i * .07)); }
+win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, .22, 'triangle', .2, i * .11)); this.noise(.3, .1, .02); }
+lose() { [392, 349, 294, 220].forEach((f, i) => this.tone(f, .26, 'sawtooth', .16, i * .12)); }
+alarm() { [880, 660, 880, 660].forEach((f, i) => this.tone(f, .12, 'square', .18, i * .14)); }
+setScene(scene) {
+if (this.scene === scene) return;
+this.scene = scene; this.step = 0; this.nextAt = 0;
+if (this.timer) { clearInterval(this.timer); this.timer = null; }
+if (!scene || !MUSIC[scene]) return;
+this.ensure();
+this.timer = setInterval(() => this._pump(), 240);
+this._pump();
+}
+_pump() {
+const m = MUSIC[this.scene], c = this.ensure();
+if (!c || !m || !this.cfg.music || this.cfg.mvol <= 0) return;
+if (c.state !== 'running') return;
+if (this.nextAt < c.currentTime) this.nextAt = c.currentTime + .05;
+while (this.nextAt < c.currentTime + .7) {
+const off = m.steps[this.step % m.steps.length], t0 = this.nextAt;
+this._note(NOTE(m.root + off), m.beat * .9, m.wave, m.vol, t0);
+if (this.step % 3 === 0) this._note(NOTE(m.bass), m.beat * 2.6, 'sine', m.vol * 1.5, t0);
+this.step++; this.nextAt += m.beat;
+}
+}
+_note(f, d, wave, v, t0) {
+const c = this.ctx; if (!c) return;
+const o = c.createOscillator(), g = c.createGain();
+o.type = wave; o.frequency.setValueAtTime(f, t0);
+g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + .03);
+g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+o.connect(g); g.connect(this.musicGain); o.start(t0); o.stop(t0 + d + .02);
+}
+toggleMusic() { this.cfg.music = !this.cfg.music; this.levels(); this.save(); return this.cfg.music; }
+toggleSfx() { this.cfg.sfx = !this.cfg.sfx; this.levels(); this.save(); return this.cfg.sfx; }
+volume(kind, delta) {
+const k = kind === 'music' ? 'mvol' : 'svol';
+this.cfg[k] = Math.max(0, Math.min(1, Math.round((this.cfg[k] + delta) * 10) / 10));
+this.levels(); this.save(); return this.cfg[k];
+}
+}
+function soundScreen(snd) {
+const c = snd.cfg;
+const pct = v => Math.round(v * 100) + '%';
+const row = (kind, name, ic, on, v) => `
+<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(14)};padding:${u(20)}">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:${u(12)}">
+<div style="display:flex;align-items:center;gap:${u(12)};min-width:0">
+<span class="ico" style="flex:0 0 auto">${ic}</span>
+<b class="t5">${name}</b>
+</div>
+<button class="p3 t7" data-snd="toggle:${kind}" style="flex:0 0 auto;min-width:${u(150)};height:${u(76)};padding:0 ${u(14)};${on ? '' : 'opacity:.55'}">${on ? 'مُشغَّل' : 'مُغلق'}</button>
+</div>
+<div style="display:flex;align-items:center;gap:${u(10)}">
+<div class="p7" style="flex:1 1 auto;height:${u(26)}"><b style="width:${Math.round(v * 100)}%"></b></div>
+<span class="t7" style="flex:0 0 auto;width:${u(96)};text-align:center;opacity:.85;font-variant-numeric:tabular-nums">${pct(v)}</span>
+</div>
+<div style="display:flex;align-items:center;gap:${u(10)}">
+<button class="p2 t7" data-snd="vol:${kind}:-.1" style="flex:1 1 0;height:${u(76)}">أقل ١٠٪</button>
+<button class="p2 t7" data-snd="vol:${kind}:.1" style="flex:1 1 0;height:${u(76)}">أكثر ١٠٪</button>
+</div>
+</div></div>`;
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+${heading('الصوت', { right: IC.perks })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+${row('music', 'الموسيقى', IC.event, c.music, c.mvol)}
+${row('sfx', 'المؤثرات', IC.quest, c.sfx, c.svol)}
+<span class="t7" style="opacity:.6;padding:${u(8)} ${u(6)}">الموسيقى والمؤثرات تُصنع داخل الجهاز، ولا تُحمَّل أي ملفات صوت. يُحفظ اختيارك مع تقدّمك.</span>
+</div>`;
 }
 __reg['screens'].CHAMPS=CHAMPS;
 __reg['screens'].armyScreen=armyScreen;
@@ -495,12 +604,13 @@ __reg['screens'].storeScreen=storeScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
 __reg['screens'].Sound=Sound;
+__reg['screens'].soundScreen=soundScreen;
 })();
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
 const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, Sound} = __reg['screens'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -622,7 +732,7 @@ function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -635,6 +745,7 @@ closePanel();
 screen = name === 'map' ? 'map' : 'city';
 document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'screen-' + screen));
 if (screen === 'map') { needArt('map'); wireMap(); }
+snd.setScene(screen === 'map' ? 'map' : 'city');
 snd.tap();
 }
 function openReport(id) {
@@ -867,7 +978,7 @@ if (bz) { const r = buyStore(st, bz.dataset.buy); if (!r.ok) return; save(st); p
 const jn = e.target.closest('[data-join]');
 if (jn) { const r = joinEvent(st); if (!r.ok) return toast(r.why); save(st); openPanel('events'); snd.build(); return; }
 const ec = e.target.closest('[data-evclaim]');
-if (ec) { const r = claimEvent(st, ec.dataset.evclaim); if (!r.ok) return toast(r.why); save(st); paintRes(); openPanel('events'); snd.build(); return; }
+if (ec) { const r = claimEvent(st, ec.dataset.evclaim); if (!r.ok) return toast(r.why); save(st); paintRes(); openPanel('events'); snd.claim(); return; }
 const cs = e.target.closest('[data-claimseason]');
 if (cs) {
 const r = claimSeason(st);
@@ -932,12 +1043,20 @@ if (!r.ok) return toast(r.why);
 save(st); openPanel('heroes'); paintRes(); snd.build();
 return;
 }
+const sb = e.target.closest('[data-snd]');
+if (sb) {
+const p = sb.dataset.snd.split(':');
+if (p[0] === 'toggle') { const on = p[1] === 'music' ? snd.toggleMusic() : snd.toggleSfx(); if (on) snd.tap(); }
+else { snd.volume(p[1], Number(p[2]) || 0); snd.tap(); }
+openPanel('sound');
+return;
+}
 const cq = e.target.closest('[data-claim]');
 if (cq) {
 const r = claimQuest(st, cq.dataset.claim);
 if (!r.ok) return toast(r.why);
 justClaimed = cq.dataset.claim;
-save(st); paintRes(); openPanel('quests'); snd.build();
+save(st); paintRes(); openPanel('quests'); snd.claim();
 return;
 }
 const fd = e.target.closest('[data-found]');
@@ -969,7 +1088,7 @@ const a = act.dataset.act;
 if (a === 'train') {
 const r = train(st, TYPE[champ] || 'foot', qty);
 if (!r.ok) return toast(r.why);
-save(st); openPanel('army'); paintRes(); snd.build();
+save(st); openPanel('army'); paintRes(); snd.train();
 toast('اتدرّب ' + r.n + ' ' + TROOP[TYPE[champ] || 'foot'].name);
 return;
 }
@@ -985,6 +1104,7 @@ if (a === 'stable') { openPanel('army'); return; }
 if (a === 'castlein') { $('#sheet').classList.remove('on'); openPanel('castle'); return; }
 if (a === 'events') { openPanel('events'); return; }
 if (a === 'store') { openPanel('store'); return; }
+if (a === 'sound') { openPanel('sound'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
@@ -1003,22 +1123,27 @@ if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ?
 if (done.length) {
 save(st); paintCity();
 done.forEach(j => {
-if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); if ($('#panel').classList.contains('on')) openPanel('research'); }
-else toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id));
+if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); snd.done(); if ($('#panel').classList.contains('on')) openPanel('research'); }
+else { toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id)); snd.done(); }
 });
 }
 else paintRes();
 if (fought.length) {
 save(st); paintBadge(); paintRes();
 const vic = fought.find(f => f.type === 'victory'), def = fought.find(f => f.type === 'defeat');
-if (vic) toast('نصر! ' + vic.report.place + ' بقت تحت يدك');
-else if (def) toast('هزيمة في ' + def.report.place + ' — رجعت الباقي');
-else if (fought.some(f => f.type === 'return')) toast('رجعت قواتك');
+if (vic) { toast('نصر! ' + vic.report.place + ' بقت تحت يدك'); snd.win(); }
+else if (def) { toast('هزيمة في ' + def.report.place + ' — رجعت الباقي'); snd.lose(); }
+else if (fought.some(f => f.type === 'lost')) { snd.alarm(); }
+else if (fought.some(f => f.type === 'return')) { toast('رجعت قواتك'); snd.arrive(); }
 if (screen === 'map') paintMarches();
 }
 if (screen === 'map') { paintMarches(); markOwned(); }
 }, 1000);
 window.addEventListener('beforeunload', () => save(st));
+document.addEventListener('pointerdown', () => {
+snd.ensure();
+if (!snd.scene) snd.setScene(screen === 'map' ? 'map' : 'city');
+}, { once: true });
 document.addEventListener('click', e => {
 const wk = e.target.closest('[data-world]');
 if (wk) {
