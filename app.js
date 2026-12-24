@@ -321,7 +321,7 @@ ${STORE.map(it => {
 const afford = gold >= it.gold;
 const busy = (it.id === 'boost' && bl > 0);
 const noQueue = it.id === 'speed' && st && !(st.queue || []).length;
-const note = busy ? 'شغال · يتبقى ' + fmtTime(bl) : noQueue ? 'مفيش حاجة قيد البناء' : !afford ? 'الذهب لا يكفي' : null;
+const note = busy ? 'شغال · يتبقى ' + fmtTime(bl) : noQueue ? 'لا شيء قيد البناء' : !afford ? 'الذهب لا يكفي' : null;
 return `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
 <b class="t5">${it.name}</b>
@@ -333,7 +333,7 @@ ${note ? `<span class="t7" style="opacity:.62">${note}</span>`
 </div></div>`;
 }).join('')}
 <div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(20)}">
-<span class="t7" style="opacity:.7">كل ما هنا يُشترى بذهب اللعبة فقط. مفيش شراء بفلوس حقيقية ومفيش إيصالات، لأن التحقق من الإيصال يحتاج خادم مش موجود.</span>
+<span class="t7" style="opacity:.7">كل ما هنا يُشترى بذهب اللعبة فقط. لا شراء بمال حقيقي ولا إيصالات، لأن التحقق من الإيصال يحتاج خادمًا غير متاح.</span>
 </div></div>
 </div>`;
 }
@@ -579,8 +579,8 @@ const row = (kind, name, ic, on, v) => `
 <span class="t7" style="flex:0 0 auto;width:${u(96)};text-align:center;opacity:.85;font-variant-numeric:tabular-nums">${pct(v)}</span>
 </div>
 <div style="display:flex;align-items:center;gap:${u(10)}">
-<button class="p2 t7" data-snd="vol:${kind}:-.1" style="flex:1 1 0;height:${u(76)}">أقل ١٠٪</button>
-<button class="p2 t7" data-snd="vol:${kind}:.1" style="flex:1 1 0;height:${u(76)}">أكثر ١٠٪</button>
+<button class="p2 t7" data-snd="vol:${kind}:-.1" style="flex:1 1 0;height:${u(76)}">أقل 10٪</button>
+<button class="p2 t7" data-snd="vol:${kind}:.1" style="flex:1 1 0;height:${u(76)}">أكثر 10٪</button>
 </div>
 </div></div>`;
 return `
@@ -614,7 +614,7 @@ const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, qu
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
-const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : Math.round(n).toString();
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + ' ألف' : Math.round(n).toString();
 const WORLD = {
 home: { x: 520, y: 470 },
 sites: [
@@ -622,7 +622,7 @@ sites: [
 { x: 700, y: 300, kind: 'ruin', name: 'أطلال الحرّاس' },
 { x: 260, y: 620, kind: 'node', name: 'غابة الفجر' },
 { x: 720, y: 640, kind: 'camp', name: 'ثكنة الرمل' },
-{ x: 500, y: 190, kind: 'node', name: 'محجر الشمال' },
+{ x: 500, y: 190, kind: 'node', name: 'معدن الشمال' },
 { x: 800, y: 430, kind: 'ruin', name: 'برج الصمت' },
 { x: 200, y: 460, kind: 'camp', name: 'خيام الشمال' },
 ],
@@ -819,7 +819,7 @@ $('#sheet-in').innerHTML = `
 <div class="row" style="gap:${u(14)};align-items:flex-start">
 <div style="flex:1 1 auto;min-width:0">
 <b class="t2" style="display:block;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</b>
-<span class="t7" style="display:block;margin-top:${u(4)}">المستوى ${lv}${(() => { const k = Object.keys(RATE).find(x => RATE[x].from === id); return k ? ' · ينتج <span dir="ltr">+' + RATE[k].per * lv + '</span> ' + ({food:'طعام',wood:'خشب',stone:'حجر',gold:'ذهب'}[k]) + '/د' : ''; })()}</span>
+<span class="t7" style="display:block;margin-top:${u(4)}">المستوى ${lv}${(() => { const k = Object.keys(RATE).find(x => RATE[x].from === id); return k ? ' · ينتج <span dir="ltr">+' + RATE[k].per * lv + '</span> ' + ({food:'طعام',wood:'خشب',stone:'حديد',gold:'ذهب'}[k]) + '/د' : ''; })()}</span>
 </div>
 <button class="p5" style="flex:0 0 auto;width:${u(84)};height:${u(84)}" data-close>
 <svg viewBox="0 0 96 96" style="width:${u(40)};height:${u(40)}"><path d="M30 30l36 36M66 30L30 66" stroke="#FFE18A" stroke-width="9" stroke-linecap="round"/></svg>
@@ -1073,7 +1073,7 @@ if (rl) {
 if (rl.dataset.rally === 'start') {
 const w = worldOf(st), all = [...w.cities, ...w.capitals];
 const tgt = all.find(p => !own(st)[p.id]) || null;
-if (!tgt) return toast('مفيش هدف متاح');
+if (!tgt) return toast('لا هدف متاح');
 const r = startRally(st, tgt.id);
 if (!r.ok) return toast(r.why);
 save(st); openPanel('alliance'); paintRes(); snd.build();
@@ -1089,11 +1089,11 @@ if (a === 'train') {
 const r = train(st, TYPE[champ] || 'foot', qty);
 if (!r.ok) return toast(r.why);
 save(st); openPanel('army'); paintRes(); snd.train();
-toast('اتدرّب ' + r.n + ' ' + TROOP[TYPE[champ] || 'foot'].name);
+toast('تدريب ' + r.n + ' ' + TROOP[TYPE[champ] || 'foot'].name);
 return;
 }
 if (a === 'march') {
-if (!totalTroops(st)) return toast('مفيش قوات — درّب الأول');
+if (!totalTroops(st)) return toast('لا توجد قوات — درّب أولًا');
 marchMode = true; closePanel(); go('map');
 toast('اختر مدينة على الخريطة'); return;
 }
