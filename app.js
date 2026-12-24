@@ -777,11 +777,6 @@ const l = document.createElement('link');
 l.id = 'art4'; l.rel = 'stylesheet'; l.href = 'a4.css';
 document.head.appendChild(l);
 }
-if (name === 'city-art' && !document.getElementById('art9')) {
-const h = document.createElement('link');
-h.id = 'art9'; h.rel = 'stylesheet'; h.href = 'a9.css';
-document.head.appendChild(h);
-}
 if (name === 'city-art' && !document.getElementById('art5')) {
 const l = document.createElement('link');
 l.id = 'art5'; l.rel = 'stylesheet'; l.href = 'a5.css';
