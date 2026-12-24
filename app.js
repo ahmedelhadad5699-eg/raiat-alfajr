@@ -131,10 +131,10 @@ return `
 ${heading('الدفاع', { right: IC.watch })}
 <div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
 ${card('السور', `المستوى ${lv} · حاميتك تدافع أقوى بـ${bonus} في المئة`)}
-${card('الحماية', prot ? 'متبقي ' + fmtTime(prot) + ' لا يُرسل عليك هجوم مضاد' : 'لا حماية — المدن التي تأخذها تُجاب بهجوم مضاد')}
+${card('الحماية', prot ? 'متبقي <span data-cd="' + (Date.now() + prot) + '">…</span> لا يُرسل عليك هجوم مضاد' : 'لا حماية — المدن التي تأخذها تُجاب بهجوم مضاد')}
 ${card('حاميتك في المدينة', `${tTot} مقاتل · ${tLine}`)}
 ${held.length ? held.map(c => card('مدينة تحت يدك: ' + c.name,
-`حاميتها ${c.garrison} · جزيتها +${c.tax} ذهب/يوم` + (c.hold ? ` · التثبيت متبقي ${fmtTime(c.hold)}` : ' · مثبّتة'))).join('')
+`حاميتها ${c.garrison} · جزيتها +${c.tax} ذهب/يوم` + (c.hold ? ` · التثبيت متبقي <span data-cd="${Date.now() + c.hold}">…</span>` : ' · مثبّتة'))).join('')
 : card('مدن تحت يدك', 'لا مدن بعد — المسير على مدينة والانتصار عليها يبدأ التثبيت')}
 ${attacks.length ? attacks.map(a => card((a.win ? 'صمدت ' : 'فقدت ') + a.place,
 `هجوم مضاد · قواتهم ${a.a0} · خسائرك ${Object.keys(a.enemyLost || {}).reduce((n, k) => n + (a.enemyLost[k] || 0), 0)}`)).join('')
@@ -285,9 +285,9 @@ ${heading('الفعاليات', { right: IC.event })}
 <div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
 <b class="t3">${EVENT_NAME}</b>
-<span class="t7" style="flex:0 0 auto;opacity:.85">${w && w.active ? 'يتبقى ' + fmtTime(w.left) : 'لا فعالية الآن'}</span>
+<span class="t7" style="flex:0 0 auto;opacity:.85">${w && w.active ? 'يتبقى <span data-cd="' + (Date.now() + w.left) + '">…</span>' : 'لا فعالية الآن'}</span>
 </div>
-<span class="t7" style="opacity:.8">${w && w.active ? 'اجمع أكبر قدر من الإنتاج داخل مملكتك قبل ما ينتهي الوقت' : 'الفعالية القادمة تبدأ بعد ' + fmtTime(w ? w.left : 0)}</span>
+<span class="t7" style="opacity:.8">${w && w.active ? 'اجمع أكبر قدر من الإنتاج داخل مملكتك قبل أن ينتهي الوقت' : 'الفعالية القادمة تبدأ بعد <span data-cd="' + (Date.now() + (w ? w.left : 0)) + '">…</span>'}</span>
 ${w && w.active ? `
 <span class="t7" style="color:#E8B34A">نقاطك: ${fmtN(e.points)}${tier ? ' · وصلت فئة ' + tier.name : ''}</span>
 ${!e.joined ? `<button class="p3 t6" data-join="1" style="width:${u(320)};height:${u(88)}">سجّل في السباق</button>`
@@ -321,7 +321,7 @@ ${STORE.map(it => {
 const afford = gold >= it.gold;
 const busy = (it.id === 'boost' && bl > 0);
 const noQueue = it.id === 'speed' && st && !(st.queue || []).length;
-const note = busy ? 'شغال · يتبقى ' + fmtTime(bl) : noQueue ? 'لا شيء قيد البناء' : !afford ? 'الذهب لا يكفي' : null;
+const note = busy ? 'شغال · يتبقى <span data-cd="' + (Date.now() + bl) + '">…</span>' : noQueue ? 'لا شيء قيد البناء' : !afford ? 'الذهب لا يكفي' : null;
 return `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(10)};padding:${u(20)}">
 <div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
 <b class="t5">${it.name}</b>
@@ -365,7 +365,7 @@ const rallyCard = !al ? '' : r ? `
 <div class="p1" style="position:relative;flex:0 0 auto;min-height:${u(210)};width:100%"><div class="in">
 <div class="abs" style="inset-inline-end:${u(24)};top:${u(12)};height:${u(56)}"><b class="t2">حشد على ${r.target.name}</b></div>
 <div class="abs" style="inset-inline-end:${u(24)};top:${u(74)};height:${u(54)}"><span class="t3">قواتك ${mineN} · قوات التحالف ${allyN}</span></div>
-<div class="abs" style="inset-inline-end:${u(24)};top:${u(132)};height:${u(62)}"><b class="t6" data-rally-cd>${cd} ث</b></div>
+<div class="abs" style="inset-inline-end:${u(24)};top:${u(132)};height:${u(62)}"><b class="t6" ${r ? `data-cd="${Date.now() + cd * 1000}"` : ''}>${r ? '…' : ''}</b></div>
 <div class="abs" style="left:${u(24)};top:${u(12)};width:${u(150)};height:${u(150)};border:${u(3)} solid var(--gold);background-image:var(--art-army);background-size:cover;background-position:50% 30%"></div>
 </div></div>` : `
 <div class="p1" style="position:relative;flex:0 0 auto;min-height:${u(232)};width:100%"><div class="in">
@@ -476,11 +476,12 @@ if (!b) return '';
 const lv = (st.lv && st.lv[id]) || 1;
 const max = b.max || 10, maxed = lv >= max;
 const cost = costOf(id, lv) || [0, 0, 0, 0], ms = timeOf(id, lv) * 1000;
-const busy = (st.queue || []).some(j => j.id === id);
+const job = (st.queue || []).find(j => j.id === id);
+const busy = !!job;
 const afford = canPay(st.res, cost);
 const gate = gateOf(st, id);
 const capped = lv >= gate;
-const why = busy ? 'قيد البناء' : maxed ? 'أقصى مستوى' : capped ? (id === 'qasr' ? 'أقصى مستوى' : 'يحتاج القصر مستوى أعلى') : !afford ? 'الموارد لا تكفي' : '';
+const why = busy ? 'قيد البناء · يتبقى <span data-cd="' + job.end + '">…</span>' : maxed ? 'أقصى مستوى' : capped ? (id === 'qasr' ? 'أقصى مستوى' : 'يحتاج القصر مستوى أعلى') : !afford ? 'الموارد لا تكفي' : '';
 const rk = Object.keys(RATE).find(x => RATE[x].from === id);
 const rate = rk ? '+' + RATE[rk].per * lv + ' ' + RN[rk] + '/د' : '';
 return `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(12)};padding:${u(18)}">
@@ -772,12 +773,14 @@ document.head.appendChild(l);
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
+panelName = name;
 const host = $('#panel');
 host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
-function closePanel() { $('#panel').classList.remove('on'); $('#panel').innerHTML = ''; }
+let panelName = null;
+function closePanel() { panelName = null; $('#panel').classList.remove('on'); $('#panel').innerHTML = ''; }
 function go(name) {
 if (name === 'army') { openPanel('heroes'); return; }
 if (name === 'alliance' || name === 'research') { openPanel(name); return; }
@@ -1169,14 +1172,14 @@ const land = resolveTerritory(st);
 if (land.length) {
 save(st); paintRes(); paintBadge();
 land.forEach(e => toast(e.type === 'held' ? 'ثُبّتت ' + e.name : e.type === 'defended' ? 'صمدت ' + e.name + ' ضد الهجوم المضاد' : 'فقدت ' + e.name));
-if ($('#panel').classList.contains('on') && $('#panel').innerHTML.indexOf('البريد') > -1) openPanel('mail');
+if (panelName === 'mail') openPanel('mail');
 }
-if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ? 'نجح الحشد على ' + r.place : 'فشل الحشد على ' + r.place); }); paintBadge(); }
+if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ? 'نجح الحشد على ' + r.place : 'فشل الحشد على ' + r.place); }); paintBadge(); if (panelName === 'alliance') openPanel('alliance'); }
 if (done.length) {
 save(st); paintCity();
 done.forEach(j => {
-if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); snd.done(); if ($('#panel').classList.contains('on')) openPanel('research'); }
-else { toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id)); snd.done(); }
+if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); snd.done(); if (panelName === 'research') openPanel('research'); }
+else { toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id)); snd.done(); if (panelName === 'build') openPanel('build'); }
 });
 }
 else paintRes();
