@@ -1717,11 +1717,11 @@ function resourceBar(st) {
       </div>
     </div>`;
   return `<div class="p1 abs" style="${R(0, 72, 1080, 152)}"><div class="in"></div></div>
-    <div class="p2 abs" style="${R(24, 84, 120, 120)}">
+    <button class="p2 abs" style="${R(24, 84, 120, 120)}" data-act="sound">
       <div class="abs" style="${R(6, 6, 108, 108)};border-radius:${u(6)};overflow:hidden;background:var(--edge)">
         <div style="width:100%;height:100%;background-image:var(--art-ava);background-size:cover;background-position:50% 22%"></div>
       </div>
-    </div>
+    </button>
     <div class="p2 abs ctr" style="${R(24, 174, 60, 42)}"><b class="t8">٢</b></div>
     ${cell(150, 80, 220, 76, IC.grain, '76.7K', 'food')}
     ${cell(376, 80, 220, 76, IC.wood, '41.5K', 'wood')}
