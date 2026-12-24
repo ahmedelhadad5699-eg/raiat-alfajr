@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, canPay, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -465,6 +465,45 @@ ${locked ? 'filter:grayscale(.5) brightness(.8);' : ''}">
 </div>
 </div></div>`;
 }
+const CITY_BUILDINGS = ['qasr', 'academy', 'barracks', 'gold', 'stone', 'grain', 'stables', 'wood', 'market', 'warehouse', 'alliance', 'watchtower', 'wall'];
+function buildScreen(st) {
+const keys = ['food', 'wood', 'stone', 'gold'];
+const RN = { food: 'حبوب', wood: 'خشب', stone: 'حديد', gold: 'ذهب' };
+const RI = { food: IC.grain, wood: IC.wood, stone: IC.stone, gold: IC.gold };
+const card = id => {
+const b = BUILD[id];
+if (!b) return '';
+const lv = (st.lv && st.lv[id]) || 1;
+const max = b.max || 10, maxed = lv >= max;
+const cost = costOf(id, lv) || [0, 0, 0, 0], ms = timeOf(id, lv) * 1000;
+const busy = (st.queue || []).some(j => j.id === id);
+const afford = canPay(st.res, cost);
+const gate = gateOf(st, id);
+const capped = lv >= gate;
+const why = busy ? 'قيد البناء' : maxed ? 'أقصى مستوى' : capped ? (id === 'qasr' ? 'أقصى مستوى' : 'يحتاج القصر مستوى أعلى') : !afford ? 'الموارد لا تكفي' : '';
+const rk = Object.keys(RATE).find(x => RATE[x].from === id);
+const rate = rk ? '+' + RATE[rk].per * lv + ' ' + RN[rk] + '/د' : '';
+return `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(12)};padding:${u(18)}">
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:${u(12)}">
+<b class="t5">${b.name}</b>
+<span class="t7" style="flex:0 0 auto;opacity:.85">المستوى ${lv}</span>
+</div>
+${rate ? `<span class="t7" style="opacity:.75">ينتج <span dir="ltr">${rate}</span></span>` : ''}
+${maxed || capped ? '' : `<div style="display:flex;align-items:center;gap:${u(10)};flex-wrap:wrap">
+${keys.map((k, i) => `<span class="t7" style="display:inline-flex;align-items:center;gap:${u(4)};opacity:${afford ? '.9' : '.55'}"><span class="ico" style="width:${u(32)};height:${u(32)}">${RI[k]}</span>${cost[i]}</span>`).join('')}
+<span class="t7" style="opacity:.6;margin-inline-start:auto">${fmtTime(ms)}</span>
+</div>`}
+${why ? `<div class="t7" style="opacity:.6;padding:${u(10)} 0">${why}</div>`
+: `<button class="p3 t7" data-bup="${id}" style="width:100%;height:${u(84)}">ترقية إلى المستوى ${lv + 1}</button>`}
+</div></div>`;
+};
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+${heading('البناء', { right: IC.build })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+${CITY_BUILDINGS.map(card).join('')}
+</div>`;
+}
 const AUDIO_KEY = 'raiat.audio';
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
 const MUSIC = {
@@ -593,6 +632,7 @@ ${row('sfx', 'المؤثرات', IC.quest, c.sfx, c.svol)}
 </div>`;
 }
 __reg['screens'].CHAMPS=CHAMPS;
+__reg['screens'].CITY_BUILDINGS=CITY_BUILDINGS;
 __reg['screens'].armyScreen=armyScreen;
 __reg['screens'].formScreen=formScreen;
 __reg['screens'].defenceScreen=defenceScreen;
@@ -603,6 +643,7 @@ __reg['screens'].eventsScreen=eventsScreen;
 __reg['screens'].storeScreen=storeScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
+__reg['screens'].buildScreen=buildScreen;
 __reg['screens'].Sound=Sound;
 __reg['screens'].soundScreen=soundScreen;
 })();
@@ -610,7 +651,7 @@ __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
 const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, Sound} = __reg['screens'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -732,7 +773,7 @@ function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -1043,6 +1084,15 @@ if (!r.ok) return toast(r.why);
 save(st); openPanel('heroes'); paintRes(); snd.build();
 return;
 }
+const bup = e.target.closest('[data-bup]');
+if (bup) {
+const id = bup.dataset.bup;
+const r = enqueue(st, id, 'build');
+if (!r.ok) return toast(r.why);
+save(st); paintRes(); paintCity(); openPanel('build'); snd.build();
+toast('بدأ البناء: ' + (BUILD[id] ? BUILD[id].name : id));
+return;
+}
 const sb = e.target.closest('[data-snd]');
 if (sb) {
 const p = sb.dataset.snd.split(':');
@@ -1105,6 +1155,8 @@ if (a === 'castlein') { $('#sheet').classList.remove('on'); openPanel('castle');
 if (a === 'events') { openPanel('events'); return; }
 if (a === 'store') { openPanel('store'); return; }
 if (a === 'sound') { openPanel('sound'); return; }
+if (a === 'build') { openPanel('build'); return; }
+if (a === 'campaign') { closePanel(); go('map'); toast('اختر مدينة أو معسكرًا على الخريطة'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
 }
