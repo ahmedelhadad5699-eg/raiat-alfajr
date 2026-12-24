@@ -19,9 +19,9 @@ const RATE = {
 
 // the canonical ten, in the order the city art places them
 const BUILD = {
-  grain:      { name: 'مخزن الحبوب',  cost: [180, 120, 60, 10],   time: 240, max: 10, desc: 'مخزن الحبوب. ينتج الطعام الذي يطعم الجيش.' },
+  grain:      { name: 'مخزن الحبوب',  cost: [180, 120, 60, 10],   time: 240, max: 10, desc: 'مخزن الحبوب. ينتج الحبوب التي تطعم الجيش.' },
   wood:       { name: 'منشرة الخشب',  cost: [200, 140, 80, 12],   time: 300, max: 10, desc: 'منشرة الخشب. تنتج الخشب للبناء والتدريب.' },
-  stone:      { name: 'محجر الحجر',   cost: [240, 180, 120, 20],  time: 420, max: 10, desc: 'محجر الحجر. ينتج الحجر لترقية المباني.' },
+  stone:      { name: 'مسبك الحديد',   cost: [240, 180, 120, 20],  time: 420, max: 10, desc: 'مسبك الحديد. ينتج الحديد لترقية المباني.' },
   gold:       { name: 'منجم الذهب',   cost: [320, 240, 180, 40],  time: 600, max: 10, desc: 'منجم الذهب. ينتج الذهب للتسريع والشراء.' },
   barracks:   { name: 'الثكنات',      cost: [300, 200, 160, 40],  time: 480, max: 10, desc: 'الثكنات. ترفع سعة الجيش وسرعة التدريب.' },
   academy:    { name: 'الأكاديمية',   cost: [340, 260, 200, 50],  time: 720, max: 10, desc: 'الأكاديمية. تفتح البحث وتقوّي الجيش.' },
@@ -111,7 +111,7 @@ function marches(s) { return kstate(s).marches || (kstate(s).marches = []); }
 function canOccupy(s, id) {
   const c = worldOf(s).cities.find(x => x.id === id); if (!c) return { ok: false, why: 'مدينة غير معروفة' };
   if (own(s)[id]) return { ok: false, why: 'المدينة لك بالفعل' };
-  if (!totalTroops(s)) return { ok: false, why: 'مفيش قوات في البيت — درّب جيش الأول' };
+  if (!totalTroops(s)) return { ok: false, why: 'لا توجد قوات في المدينة — درّب جيشًا الأول' };
   return { ok: true, why: '' };
 }
 // a capital: an alliance affair, not one player
@@ -156,7 +156,7 @@ function teleportTo(s, x, y) {
   return { ok: true, why: '' };
 }
 function buyTeleport(s) {
-  if (s.res.gold < 90) return { ok: false, why: 'تحتاج ٩٠ ذهب' };
+  if (s.res.gold < 90) return { ok: false, why: 'تحتاج 90 ذهب' };
   s.res.gold -= 90; cards(s).teleport = (cards(s).teleport || 0) + 1;
   return { ok: true, why: '' };
 }
@@ -325,8 +325,8 @@ function fmtTime(ms) {
 
 function fmt(n) {
   n = Math.floor(n);
-  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M';
-  if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K';
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + ' مليون';
+  if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + ' ألف';
   return String(n);
 }
 
@@ -523,12 +523,12 @@ function readMail(s) { mail(s).forEach(r => { r.read = true; }); }
    is read by the economy, the army and the battle engine, so a research level
    changes what the game does, not just a number on a screen. */
 const RESEARCH = {
-  silo:   { name: 'مخازن الحبوب',  ic: 'silo',   max: 5, req: [],                 eff: 'food',   per: 0.04, desc: 'إنتاج الطعام +٤٪ لكل مستوى' },
-  build:  { name: 'هندسة البناء',   ic: 'axe',    max: 5, req: [],                 eff: 'build',  per: 0.04, desc: 'مدة البناء −٤٪ لكل مستوى' },
-  econ:   { name: 'اقتصاد المملكة', ic: 'scales', max: 5, req: ['silo:1', 'build:1'], eff: 'all',  per: 0.03, desc: 'إنتاج كل الموارد +٣٪ لكل مستوى' },
-  horse:  { name: 'تدريب الفرسان',  ic: 'horse',  max: 5, req: ['econ:1'],          eff: 'lancer', per: 0.05, desc: 'هجوم الفرسان +٥٪ لكل مستوى' },
-  shield: { name: 'دروع المشاة',    ic: 'wall',   max: 5, req: ['econ:1'],          eff: 'foot',   per: 0.05, desc: 'هجوم المشاة والحراس +٥٪ لكل مستوى' },
-  cmd:    { name: 'قيادة الجيوش',   ic: 'banner', max: 5, req: ['horse:1', 'shield:1'], eff: 'cap', per: 8, desc: 'سعة الجيش +٨ لكل مستوى' },
+  silo:   { name: 'مخازن الحبوب',  ic: 'silo',   max: 5, req: [],                 eff: 'food',   per: 0.04, desc: 'إنتاج الحبوب +4٪ لكل مستوى' },
+  build:  { name: 'هندسة البناء',   ic: 'axe',    max: 5, req: [],                 eff: 'build',  per: 0.04, desc: 'مدة البناء −4٪ لكل مستوى' },
+  econ:   { name: 'اقتصاد المملكة', ic: 'scales', max: 5, req: ['silo:1', 'build:1'], eff: 'all',  per: 0.03, desc: 'إنتاج كل الموارد +3٪ لكل مستوى' },
+  horse:  { name: 'تدريب الفرسان',  ic: 'horse',  max: 5, req: ['econ:1'],          eff: 'lancer', per: 0.05, desc: 'هجوم الفرسان +5٪ لكل مستوى' },
+  shield: { name: 'دروع المشاة',    ic: 'wall',   max: 5, req: ['econ:1'],          eff: 'foot',   per: 0.05, desc: 'هجوم المشاة والحراس +5٪ لكل مستوى' },
+  cmd:    { name: 'قيادة الجيوش',   ic: 'banner', max: 5, req: ['horse:1', 'shield:1'], eff: 'cap', per: 8, desc: 'سعة الجيش +8 لكل مستوى' },
 };
 const RES_ORDER = ['silo', 'build', 'econ', 'horse', 'shield', 'cmd'];
 
@@ -663,7 +663,7 @@ function startRally(s, targetId) {
   const mine = {};
   let n = 0;
   for (const k in (s.troops || {})) { const v = s.troops[k] || 0; if (v > 0) { mine[k] = v; s.troops[k] = 0; n += v; } }
-  if (!n) return { ok: false, why: 'مفيش قوات تدخل بها الحشد' };
+  if (!n) return { ok: false, why: 'لا توجد قوات تدخل بها الحشد' };
   // the rest of the alliance answers with a force scaled off the target's size
   const units = Math.max(20, Math.round((p.power || 800) / 26));
   const allies = { foot: Math.round(units * .55), archer: Math.round(units * .25), horse: Math.round(units * .15), chariot: Math.round(units * .05) };
@@ -1173,7 +1173,7 @@ const BOOST_MS = 2 * 3600 * 1000;
 const STORE = [
   { id: 'card',    name: 'بطاقة نقل',      desc: 'نقلة واحدة للقلعة إلى أي مكان على الخريطة',  gold: 90 },
   { id: 'protect', name: 'حماية نصف ساعة', desc: 'لا هجوم مضاد عليك وأنت تأخذ مدينة',          gold: 150 },
-  { id: 'boost',   name: 'تعزيز الإنتاج',  desc: 'يزيد إنتاج كل الموارد ٢٥٪ لمدة ساعتين',     gold: 250 },
+  { id: 'boost',   name: 'تعزيز الإنتاج',  desc: 'يزيد إنتاج كل الموارد 25٪ لمدة ساعتين',     gold: 250 },
   { id: 'speed',   name: 'تسريع البناء',   desc: 'ينهي كل ما في قائمة البناء أو البحث الآن', gold: 400 },
 ];
 function boostLeft(s) { const b = kstate(s).boost; return b ? Math.max(0, b - Date.now()) : 0; }
@@ -1181,7 +1181,7 @@ function buyStore(s, id) {
   const it = STORE.find(x => x.id === id);
   if (!it) return { ok: false, why: 'سلعة غير معروفة' };
   if ((s.res.gold || 0) < it.gold) return { ok: false, why: 'الذهب لا يكفي' };
-  if (id === 'speed' && !(s.queue || []).length) return { ok: false, why: 'مفيش حاجة قيد البناء' };
+  if (id === 'speed' && !(s.queue || []).length) return { ok: false, why: 'لا شيء قيد البناء' };
   if (id === 'boost' && boostLeft(s) > 0) return { ok: false, why: 'التعزيز شغال بالفعل' };
   s.res.gold -= it.gold;
   if (id === 'speed') (s.queue || []).forEach(j => { j.end = Date.now(); });
@@ -1722,10 +1722,10 @@ function resourceBar(st) {
         <div style="width:100%;height:100%;background-image:var(--art-ava);background-size:cover;background-position:50% 22%"></div>
       </div>
     </button>
-    <div class="p2 abs ctr" style="${R(24, 174, 60, 42)}"><b class="t8">٢</b></div>
-    ${cell(150, 80, 220, 76, IC.grain, '76.7K', 'food')}
-    ${cell(376, 80, 220, 76, IC.wood, '41.5K', 'wood')}
-    ${cell(602, 80, 220, 76, IC.stone, '10.2K', 'stone')}
+    <div class="p2 abs ctr" style="${R(24, 174, 60, 42)}"><b class="t8">2</b></div>
+    ${cell(150, 80, 220, 76, IC.grain, '76.7 ألف', 'food')}
+    ${cell(376, 80, 220, 76, IC.wood, '41.5 ألف', 'wood')}
+    ${cell(602, 80, 220, 76, IC.stone, '10.2 ألف', 'stone')}
     ${cell(828, 80, 220, 76, IC.gold, '100', 'gold')}
     <div class="p2 abs" style="${R(156, 160, 450, 56)}">
       <div class="row" style="height:100%;gap:${u(10)};padding:0 ${u(14)}">
@@ -1826,7 +1826,7 @@ function queueStrip(st) {
     </div>
   </div></div>`;
 }
-const BUILDNAME = { qasr: 'القصر', market: 'السوق', stables: 'الإسطبل', grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'محجر الحجر', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
+const BUILDNAME = { qasr: 'القصر', market: 'السوق', stables: 'الإسطبل', grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'مسبك الحديد', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
 
 
 /* the city as a place: grass, a walled compound, a paved square and the roads
@@ -1849,7 +1849,7 @@ function cityScreen(st) {
     <div class="abs" style="left:${u(126)};top:${u(14)};right:${u(18)};height:${u(60)}">
       <b class="t2" style="position:absolute;inset-inline-end:0">القصة</b></div>
     <div class="abs" style="left:${u(126)};top:${u(74)};right:${u(18)};height:${u(66)}">
-      <span class="t3" style="position:absolute;inset-inline-end:0">تجهيز الجيش ٣/٣</span></div>
+      <span class="t3" style="position:absolute;inset-inline-end:0">تجهيز الجيش 3/3</span></div>
   </div></div>
   ${navBar('city')}`;
 }
@@ -1905,7 +1905,7 @@ function mapScreen(st) {
 }
 
 /* ---------- the world: three sheets, one per system ---------- */
-const fmt = n => { n = Math.floor(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'K' : String(n); };
+const fmt = n => { n = Math.floor(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1) + ' مليون' : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + ' ألف' : String(n); };
 const KIND = { city: 'مدينة', cap: 'عاصمة', palace: 'قصر المملكة' };
 function worldSheet(kind, p, st, chk, extra) {
   const mine = kind === 'city' && own(st)[p.id];
@@ -1947,7 +1947,7 @@ function tpBar(card) {
     </div></div></div>
     <div class="row" style="gap:${u(12)};margin-top:${u(12)}">
       <button class="p3 t5" style="flex:1;height:${u(104)}" data-tp="1">نقل القلعة</button>
-      <button class="p2 t5" style="flex:0 0 40%;height:${u(104)}" data-buycard="1">شراء ٢٥٠ ذهب</button>
+      <button class="p2 t5" style="flex:0 0 40%;height:${u(104)}" data-buycard="1">شراء 250 ذهب</button>
     </div>`;
 }
 
@@ -1997,9 +1997,9 @@ function marchSheet(place, kind, st, pick) {
       <span class="t7" style="opacity:.8">مدة المسير</span><b class="t6" dir="ltr">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</b></div></div>
     <div class="p2" style="margin-top:${u(8)};height:${u(78)}"><div class="row" style="height:100%;padding:0 ${u(16)};justify-content:space-between">
       <span class="t7" style="opacity:.8">هجومك مقابل دفاعهم</span><b class="t6" dir="ltr">${strikeOf(sent, def)} / ${defOf(def, wall)}</b></div></div>
-    ${empty ? `<div class="p1" style="margin-top:${u(14)}"><div class="in"><div class="row" style="height:${u(120)};padding:0 ${u(16)}"><span class="t7" style="opacity:.85">مفيش قوات في المدينة — درّب من شاشة الأبطال الأول.</span></div></div></div>`
+    ${empty ? `<div class="p1" style="margin-top:${u(14)}"><div class="in"><div class="row" style="height:${u(120)};padding:0 ${u(16)}"><span class="t7" style="opacity:.85">لا توجد قوات في المدينة — درّب من شاشة الأبطال الأول.</span></div></div></div>`
       : `<div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(8)} ${u(4)}">${rows}</div></div>`}
-    <div class="t7" style="margin-top:${u(10)};opacity:.7;line-height:1.45;text-align:start">الفرسان تغلب الرماة · الرماة تغلب المشاة · المشاة تغلب الفرسان · العجلات الحربية تهدم المشاة (+٥٠٪ هجوم)</div>
+    <div class="t7" style="margin-top:${u(10)};opacity:.7;line-height:1.45;text-align:start">الفرسان تغلب الرماة · الرماة تغلب المشاة · المشاة تغلب الفرسان · العجلات الحربية تهدم المشاة (+50٪ هجوم)</div>
     <div class="row" style="gap:${u(12)};margin-top:${u(14)}">
       <button class="p2 t6" style="flex:0 0 32%;height:${u(104)}" data-mall="1">الكل</button>
       <button class="p3 t5" style="flex:1;height:${u(104)};${n && !empty ? '' : 'opacity:.5'}" data-mgo="1">أرسل المسير (${n})</button>
@@ -2012,7 +2012,7 @@ const listT = t => { const a = Object.keys(t || {}).filter(k => t[k] > 0).map(k 
 
 function mailScreen(st) {
   const m = mail(st);
-  const when = r => new Date(r.ts).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  const when = r => new Date(r.ts).toLocaleString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   const simple = (title, tone, body) => `
     <div class="p1" style="margin-top:${u(12)}"><div class="in" style="padding:${u(14)}">
       <b class="t4" style="display:block;text-align:start">${title}</b>
@@ -2037,7 +2037,7 @@ function mailScreen(st) {
       </div>
       <div class="t7" style="margin-top:${u(8)};line-height:1.5;opacity:.9">جيشك: ${r.a0} · خسائرك: ${sumT(r.lost)} · خسائرهم: ${sumT(r.enemyLost)} من ${r.d0} · ${r.rounds} جولات</div>
       <div class="t7" style="margin-top:${u(4)};opacity:.72">أُرسل: ${listT(r.sent)}</div>
-      <div class="t7" style="margin-top:${u(4)};opacity:.6">${new Date(r.ts).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })} · اضغط للتفاصيل</div>
+      <div class="t7" style="margin-top:${u(4)};opacity:.6">${new Date(r.ts).toLocaleString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })} · اضغط للتفاصيل</div>
     </div></div>`;
   return `
   <div class="abs" style="inset:0;background:linear-gradient(180deg,#1c2733 0%,#20232a 38%,#191513 62%,#0f0d0c 100%)"></div>
