@@ -29,6 +29,7 @@ const BUILD = {
   wall:       { name: 'السور',        cost: [260, 200, 220, 30],  time: 540, max: 10, desc: 'السور. دفاع المدينة ويرفع قوة الحماية.' },
   watchtower: { name: 'برج المراقبة', cost: [280, 220, 160, 35],  time: 480, max: 10, desc: 'برج المراقبة. يكشف المسيرات القادمة ويوسّع الرؤية.' },
   alliance:   { name: 'دار التحالف',  cost: [360, 280, 200, 60],  time: 900, max: 10, desc: 'دار التحالف. يفتح مساعدات التحالف والمهام الجماعية.' },
+  hospital:   { name: 'المشفى',       cost: [300, 220, 150, 40],  time: 600, max: 10, desc: 'المشفى. يعالج المصابين من معاركك ويعيدهم إلى الجيش بعد العلاج.' },
   room_throne:   { name: 'قاعة العرش',    cost: [420, 320, 260, 70],  time: 720, max: 5, desc: 'قاعة العرش. ترفع إنتاج المملكة كله مع كل مستوى.' },
   room_treasury: { name: 'الخزينة',        cost: [380, 300, 220, 60],  time: 640, max: 5, desc: 'الخزينة. تزيد الذهب الداخل كل يوم.' },
   room_library:  { name: 'المكتبة',        cost: [400, 340, 240, 65],  time: 700, max: 5, desc: 'المكتبة. تقصر مدة كل بحث.' },
@@ -488,6 +489,7 @@ function resolveMarches(s) {
       form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
     };
     mail(s).unshift(report);
+    addWounded(s, b.lostA);
     if (b.win) {
       bump(s, 'wins', 1);
       if (m.target.kind === 'city') {
@@ -697,6 +699,7 @@ function resolveRallies(s) {
     a0: b.a0, d0: b.d0, rounds: b.rounds.length, log: b.rounds, win: b.win, read: false,
     form: FORMS[fm.preset] ? FORMS[fm.preset].name : 'مخصص',
   });
+  addWounded(s, lostMine);
   if (b.win) {
     bump(s, 'wins', 1);
     if (r.target.kind === 'city') { own(s)[r.target.id] = 'player'; setGarrison(s, r.target.id, b.survivors); }
@@ -772,6 +775,7 @@ function resolveTerritory(s) {
     const units = Math.max(10, Math.round((c.power || 1400) / 26));
     const foe = { foot: Math.round(units * .5), archer: Math.round(units * .25), horse: Math.round(units * .2), chariot: Math.round(units * .05) };
     const b = resolveBattle(foe, mine, 3, k => 1, s, null);
+    addWounded(s, b.lostD);
     if (b.win) {
       setProtection(s, PROTECT_MS);
       delete own(s)[c.id];
@@ -819,6 +823,46 @@ function attackLog(s, n) {
   return mail(s).filter(r => r.kind === 'counter' || (r.kind === 'battle' && own(s)[r.placeId] === 'player')).slice(0, n || 5);
 }
 
+
+/* ---------- the hospital ----------
+   A share of the men lost in a fight are wounded, not dead: they go into the
+   hospital pool, and the hospital heals as many as its level has beds for, for
+   grain and gold and real time. Wounded men are not in the army until healed. */
+const HEAL_GRAIN = 6, HEAL_GOLD = 1, HEAL_SECS = 20;
+function hospitalLv(s) { return (s.lv && s.lv.hospital) || 1; }
+function hospitalCap(s) { return hospitalLv(s) ? 15 * hospitalLv(s) : 0; }
+function woundedOf(s) { const k = kstate(s); return k.wounded || 0; }
+function healJob(s) { const k = kstate(s); return k.heal || null; }
+function healLeft(s) { const j = healJob(s); return j ? Math.max(0, j.end - Date.now()) : 0; }
+function addWounded(s, losses) {
+  const n = Object.keys(losses || {}).reduce((a, k) => a + (losses[k] || 0), 0);
+  if (n <= 0) return 0;
+  const k = kstate(s), hurt = Math.max(1, Math.round(n * 0.6));
+  k.wounded = (k.wounded || 0) + hurt;
+  return hurt;
+}
+function healCost(n) { return { grain: n * HEAL_GRAIN, gold: n * HEAL_GOLD }; }
+function startHeal(s) {
+  if (!hospitalLv(s)) return { ok: false, why: 'ابْنِ المشفى أولًا' };
+  if (healJob(s)) return { ok: false, why: 'هناك علاج جارٍ بالفعل' };
+  const hurt = woundedOf(s);
+  if (!hurt) return { ok: false, why: 'لا مصابين في المشفى' };
+  const n = Math.min(hurt, hospitalCap(s));
+  const cost = healCost(n);
+  if ((s.res.food || 0) < cost.grain) return { ok: false, why: 'الحبوب لا تكفي' };
+  if ((s.res.gold || 0) < cost.gold) return { ok: false, why: 'الذهب لا يكفي' };
+  s.res.food -= cost.grain; s.res.gold -= cost.gold;
+  const ms = n * HEAL_SECS * 1000;
+  kstate(s).heal = { start: Date.now(), end: Date.now() + ms, n, cost };
+  return { ok: true, n, ms, cost };
+}
+function resolveHeal(s) {
+  const k = kstate(s), j = k.heal;
+  if (!j || j.end > Date.now()) return null;
+  k.wounded = Math.max(0, (k.wounded || 0) - j.n);
+  k.heal = null;
+  return { healed: j.n };
+}
 
 /* ---------- quests ----------
    Objectives read the real state: building levels, the army, battles won, land
@@ -1229,6 +1273,9 @@ __reg['sim'].HOUSE_NAMES=HOUSE_NAMES;
 __reg['sim'].HOLD_MS=HOLD_MS;
 __reg['sim'].COUNTER_DELAY=COUNTER_DELAY;
 __reg['sim'].PROTECT_MS=PROTECT_MS;
+__reg['sim'].HEAL_GRAIN=HEAL_GRAIN;
+__reg['sim'].HEAL_GOLD=HEAL_GOLD;
+__reg['sim'].HEAL_SECS=HEAL_SECS;
 __reg['sim'].QTYPES=QTYPES;
 __reg['sim'].QUESTS=QUESTS;
 __reg['sim'].TIERS=TIERS;
@@ -1320,6 +1367,15 @@ __reg['sim'].setProtection=setProtection;
 __reg['sim'].wallBonus=wallBonus;
 __reg['sim'].heldCities=heldCities;
 __reg['sim'].attackLog=attackLog;
+__reg['sim'].hospitalLv=hospitalLv;
+__reg['sim'].hospitalCap=hospitalCap;
+__reg['sim'].woundedOf=woundedOf;
+__reg['sim'].healJob=healJob;
+__reg['sim'].healLeft=healLeft;
+__reg['sim'].addWounded=addWounded;
+__reg['sim'].healCost=healCost;
+__reg['sim'].startHeal=startHeal;
+__reg['sim'].resolveHeal=resolveHeal;
 __reg['sim'].bump=bump;
 __reg['sim'].periodTag=periodTag;
 __reg['sim'].claimId=claimId;
@@ -1760,6 +1816,7 @@ const BB = {
   market: { x0: 0, x1: 1, y1: 1 },
   stables: { x0: 0, x1: 1, y1: 1 },
   qasr: { x0: 0, x1: 1, y1: 1 },
+  hospital: { x0: 0, x1: 1, y1: 1 },
 };
 /* the city layout: one row per plot, base point on the ground, visible width.
    the palace sits on the square, civic buildings flank it, production rings it. */
@@ -1777,6 +1834,7 @@ const PLOTS = [
   { id: 'alliance',   x: 540, y: 1652, w: 188 },
   { id: 'watchtower', x: 198, y: 1146, w: 128 },
   { id: 'wall',       x: 872, y: 1338, w: 196 },
+  { id: 'hospital',   x: 200, y: 1600, w: 176 },
 ];
 const PLATE = { x: 110, y: 590, w: 860, s: 860 / 941 };
 function plotEl(p, st) {
@@ -1824,7 +1882,7 @@ function queueStrip(st) {
     </div>
   </div></div>`;
 }
-const BUILDNAME = { qasr: 'القصر', market: 'السوق', stables: 'الإسطبل', grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'مسبك الحديد', gold: 'منجم الذهب', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
+const BUILDNAME = { qasr: 'القصر', market: 'السوق', stables: 'الإسطبل', grain: 'مخزن الحبوب', wood: 'منشرة الخشب', stone: 'مسبك الحديد', gold: 'منجم الذهب', hospital: 'المشفى', barracks: 'الثكنات', academy: 'الأكاديمية', warehouse: 'المستودع', wall: 'السور', watchtower: 'برج المراقبة', alliance: 'دار التحالف' };
 
 
 /* the city as a place: grass, a walled compound, a paved square and the roads
