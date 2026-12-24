@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, hospitalLv, hospitalCap, woundedOf, healJob, healLeft, healCost, HEAL_GRAIN, HEAL_GOLD, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -465,6 +465,37 @@ ${locked ? 'filter:grayscale(.5) brightness(.8);' : ''}">
 </div>
 </div></div>`;
 }
+function hospitalScreen(st) {
+const lv = hospitalLv(st), cap = hospitalCap(st), hurt = woundedOf(st);
+const job = healJob(st), left = healLeft(st);
+const n = Math.min(hurt, cap || 0);
+const cost = healCost(n || 0);
+const affordable = (st.res.food || 0) >= cost.grain && (st.res.gold || 0) >= cost.gold;
+const row = (k, v) => `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;align-items:center;justify-content:space-between;gap:${u(12)};padding:${u(20)}">
+<span class="t6" style="opacity:.85">${k}</span><b class="t5" style="flex:0 0 auto">${v}</b></div></div>`;
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+${heading('المشفى', { right: IC.watch })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+${!lv ? `<div class="p1" style="position:relative;width:100%"><div class="in" style="padding:${u(22)}"><span class="t6" style="opacity:.85">المشفى غير مبني بعد — ابنِه من قطعة الأرض في المدينة.</span></div></div>` : ''}
+${row('المصابون', hurt)}
+${row('السعة', cap)}
+${row('العلاج الجاري', job ? job.n + ' مقاتل · يتبقى <span data-cd="' + job.end + '">…</span>' : 'لا علاج جارٍ')}
+${row('تكلفة الفرد', HEAL_GRAIN + ' حبوب · ' + HEAL_GOLD + ' ذهب')}
+${lv ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;gap:${u(12)};padding:${u(20)}">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:${u(12)}">
+<span class="t6" style="opacity:.85">العلاج الجماعي</span>
+<b class="t5" style="flex:0 0 auto">${n} مقاتل</b>
+</div>
+<span class="t7" style="opacity:.75">التكلفة: ${cost.grain} حبوب · ${cost.gold} ذهب · المدة: ${fmtTime((n || 0) * 20000)}</span>
+${job ? `<div class="t7" style="opacity:.6">قيد العلاج — يتبقى <span data-cd="${job.end}">…</span></div>`
+: !hurt ? `<div class="t7" style="opacity:.6">لا مصابين</div>`
+: !cap ? `<div class="t7" style="opacity:.6">ارفع مستوى المشفى ليفتح أسرّة</div>`
+: !affordable ? `<div class="t7" style="opacity:.6">الموارد لا تكفي</div>`
+: `<button class="p3 t6" data-heal="1" style="width:100%;height:${u(96)}">ابدأ العلاج</button>`}
+</div></div>` : ''}
+</div>`;
+}
 const CITY_BUILDINGS = ['qasr', 'academy', 'barracks', 'gold', 'stone', 'grain', 'stables', 'wood', 'market', 'warehouse', 'alliance', 'watchtower', 'wall'];
 function buildScreen(st) {
 const keys = ['food', 'wood', 'stone', 'gold'];
@@ -644,6 +675,7 @@ __reg['screens'].eventsScreen=eventsScreen;
 __reg['screens'].storeScreen=storeScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
+__reg['screens'].hospitalScreen=hospitalScreen;
 __reg['screens'].buildScreen=buildScreen;
 __reg['screens'].Sound=Sound;
 __reg['screens'].soundScreen=soundScreen;
@@ -651,8 +683,8 @@ __reg['screens'].soundScreen=soundScreen;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, startHeal, resolveHeal, woundedOf, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, hospitalScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -745,6 +777,11 @@ const l = document.createElement('link');
 l.id = 'art4'; l.rel = 'stylesheet'; l.href = 'a4.css';
 document.head.appendChild(l);
 }
+if (name === 'city-art' && !document.getElementById('art9')) {
+const h = document.createElement('link');
+h.id = 'art9'; h.rel = 'stylesheet'; h.href = 'a9.css';
+document.head.appendChild(h);
+}
 if (name === 'city-art' && !document.getElementById('art5')) {
 const l = document.createElement('link');
 l.id = 'art5'; l.rel = 'stylesheet'; l.href = 'a5.css';
@@ -775,7 +812,7 @@ if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 panelName = name;
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'hospital' ? hospitalScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -886,7 +923,8 @@ ${keys.map((k, i) => `
 <button class="p3 t5" style="margin-top:${u(16)};width:100%;height:${u(120)};${afford && !busy ? '' : 'opacity:.5'}" data-up="${id}">
 ${busy ? 'قيد البناء' : afford ? 'ترقية إلى المستوى ' + (lv + 1) : 'الموارد لا تكفي'}
 </button>
-${id === 'qasr' ? `<button class="p4 t5" style="margin-top:${u(12)};width:100%;height:${u(120)}" data-act="castlein">ادخل القصر</button>` + tpBar(cards(st).teleport || 0) : ''}`;
+${id === 'qasr' ? `<button class="p4 t5" style="margin-top:${u(12)};width:100%;height:${u(120)}" data-act="castlein">ادخل القصر</button>` + tpBar(cards(st).teleport || 0) : ''}
+${id === 'hospital' ? `<button class="p4 t5" style="margin-top:${u(12)};width:100%;height:${u(120)}" data-act="hospitalin">ادخل المشفى</button>` : ''}`;
 $('#sheet').classList.add('on');
 snd.open();
 }
@@ -1087,6 +1125,14 @@ if (!r.ok) return toast(r.why);
 save(st); openPanel('heroes'); paintRes(); snd.build();
 return;
 }
+const hl = e.target.closest('[data-heal]');
+if (hl) {
+const r = startHeal(st);
+if (!r.ok) return toast(r.why);
+save(st); paintRes(); openPanel('hospital'); snd.build();
+toast('بدأ علاج ' + r.n + ' مقاتل');
+return;
+}
 const bup = e.target.closest('[data-bup]');
 if (bup) {
 const id = bup.dataset.bup;
@@ -1159,6 +1205,7 @@ if (a === 'events') { openPanel('events'); return; }
 if (a === 'store') { openPanel('store'); return; }
 if (a === 'sound') { openPanel('sound'); return; }
 if (a === 'build') { openPanel('build'); return; }
+if (a === 'hospitalin') { $('#sheet').classList.remove('on'); openPanel('hospital'); return; }
 if (a === 'campaign') { closePanel(); go('map'); toast('اختر مدينة أو معسكرًا على الخريطة'); return; }
 if (a === 'search') return toast('ابحث عن مدينة أو إحداثيات');
 return toast('قريباً');
@@ -1174,6 +1221,8 @@ save(st); paintRes(); paintBadge();
 land.forEach(e => toast(e.type === 'held' ? 'ثُبّتت ' + e.name : e.type === 'defended' ? 'صمدت ' + e.name + ' ضد الهجوم المضاد' : 'فقدت ' + e.name));
 if (panelName === 'mail') openPanel('mail');
 }
+const healed = resolveHeal(st);
+if (healed) { save(st); paintRes(); snd.done(); toast('عاد ' + healed.healed + ' مقاتلًا إلى الجيش'); if (panelName === 'hospital') openPanel('hospital'); }
 if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ? 'نجح الحشد على ' + r.place : 'فشل الحشد على ' + r.place); }); paintBadge(); if (panelName === 'alliance') openPanel('alliance'); }
 if (done.length) {
 save(st); paintCity();
