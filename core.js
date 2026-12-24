@@ -1686,7 +1686,7 @@ const navTabs = [
   { id: 'research', label: 'المهام', ic: IC.quest },
   { id: 'city', label: 'الأغراض', ic: IC.items },
   { id: 'mail', label: 'البريد', ic: IC.mail, badge: 4 },
-  { id: 'alliance', label: 'التحالف', ic: IC.crest, badge: 1 },
+  { id: 'alliance', label: 'التحالف', ic: IC.crest },
 ];
 
 function navBar(active) {
@@ -1743,10 +1743,8 @@ const SIDE_L = [
   { id: 'watch', lb: 'المراقبة', ic: IC.watch },
 ];
 const SIDE_R = [
-  { id: 'events', lb: 'الفعاليات', ic: IC.event, b: 5 },
-  { id: 'perks', lb: 'المزايا', ic: IC.perks, b: 2 },
-  { id: 'gifts', lb: 'الهدايا', ic: IC.gift, b: 6 },
-  { id: 'campaign', lb: 'الحملة', ic: IC.march, b: 1 },
+  { id: 'events', lb: 'الفعاليات', ic: IC.event },
+  { id: 'campaign', lb: 'الحملة', ic: IC.march },
 ];
 const BB = {
   grain: { x0: 0.184, x1: 0.814, y1: 0.885 },
@@ -1849,7 +1847,7 @@ function cityScreen(st) {
     <div class="abs" style="left:${u(126)};top:${u(14)};right:${u(18)};height:${u(60)}">
       <b class="t2" style="position:absolute;inset-inline-end:0">القصة</b></div>
     <div class="abs" style="left:${u(126)};top:${u(74)};right:${u(18)};height:${u(66)}">
-      <span class="t3" style="position:absolute;inset-inline-end:0">تجهيز الجيش 3/3</span></div>
+      <span class="t3" style="position:absolute;inset-inline-end:0">تجهيز الجيش ${totalTroops(st)}/${armyCap(st)}</span></div>
   </div></div>
   ${navBar('city')}`;
 }
