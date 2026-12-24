@@ -1138,6 +1138,8 @@ else if (fought.some(f => f.type === 'return')) { toast('رجعت قواتك'); 
 if (screen === 'map') paintMarches();
 }
 if (screen === 'map') { paintMarches(); markOwned(); }
+const want = screen === 'map' ? (marches(st).length ? 'battle' : 'map') : 'city';
+if (snd.scene !== want) snd.setScene(want);
 }, 1000);
 window.addEventListener('beforeunload', () => save(st));
 document.addEventListener('pointerdown', () => {
