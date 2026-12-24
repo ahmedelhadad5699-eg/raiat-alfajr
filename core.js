@@ -2041,7 +2041,7 @@ function mailScreen(st) {
   <div class="abs" style="inset:0;background:linear-gradient(180deg,#1c2733 0%,#20232a 38%,#191513 62%,#0f0d0c 100%)"></div>
   ${heading('البريد')}
   <div class="abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};overflow-y:auto;-webkit-overflow-scrolling:touch">
-    ${m.length ? m.map(card).join('') : `<div class="p1" style="margin-top:${u(20)}"><div class="in"><div class="row" style="height:${u(160)};padding:0 ${u(18)}"><span class="t6" style="opacity:.8">لا رسائل جديدة. أول تقرير معركة هيظهر هنا بعد أول مسير.</span></div></div></div>`}
+    ${m.length ? m.map(card).join('') : `<div class="p1" style="margin-top:${u(20)}"><div class="in"><div class="row" style="height:${u(160)};padding:0 ${u(18)}"><span class="t6" style="opacity:.8">لا رسائل جديدة. أول تقرير معركة سيظهر هنا بعد أول مسير.</span></div></div></div>`}
   </div>`;
 }
 
