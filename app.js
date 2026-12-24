@@ -735,7 +735,7 @@ apply();
 }, { passive: false });
 }
 function needArt(name) {
-if (!document.getElementById('art2')) {
+if ((name === 'army' || name === 'alliance') && !document.getElementById('art2')) {
 const l = document.createElement('link');
 l.id = 'art2'; l.rel = 'stylesheet'; l.href = 'a2.css';
 document.head.appendChild(l);
