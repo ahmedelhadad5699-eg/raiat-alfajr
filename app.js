@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, hospitalLv, hospitalCap, woundedOf, healJob, healLeft, healCost, HEAL_GRAIN, HEAL_GOLD, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, dataBuilding, dataNext, dataReqs, dataMax, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, hospitalLv, hospitalCap, woundedOf, healJob, healLeft, healCost, HEAL_GRAIN, HEAL_GOLD, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -465,6 +465,58 @@ ${locked ? 'filter:grayscale(.5) brightness(.8);' : ''}">
 </div>
 </div></div>`;
 }
+function buildDetailScreen(st, plotId) {
+const b = dataBuilding(plotId);
+const base = BUILD[plotId] || { name: plotId };
+const lv = (st.lv && st.lv[plotId]) || 1;
+const max = b ? b.m : (base.max || 10);
+const next = b ? dataNext(plotId, lv) : null;
+const reqs = b ? dataReqs(plotId, lv) : [];
+const busy = (st.queue || []).some(j => j.id === plotId);
+const cost = next ? { food: next[1][0], wood: next[1][1], stone: next[1][2], gold: next[1][3] } : null;
+const afford = cost ? canPay(st.res, [cost.food, cost.wood, cost.stone, cost.gold]) : false;
+const unmet = reqs.filter(r => r.plot && ((st.lv && st.lv[r.plot]) || 1) < r.lv);
+const why = busy ? 'قيد الترقية' : !next ? 'أقصى مستوى' : unmet.length ? 'شروط مسبقة غير مكتملة' : !afford ? 'الموارد لا تكفي' : '';
+const row = (ic, name, val) => `<div style="display:flex;align-items:center;gap:${u(12)};padding:${u(8)} 0">
+<span class="ico" style="width:${u(40)};height:${u(40)};flex:0 0 auto">${ic}</span>
+<span class="t6" style="flex:1 1 auto;min-width:0;text-align:start">${name}</span>
+<b class="t5" style="flex:0 0 auto;font-variant-numeric:tabular-nums">${val}</b></div>`;
+const secs = next ? next[2] : 0;
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+${heading(b ? b.n : base.name, { right: IC.build })}
+<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
+<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;align-items:center;gap:${u(10)};padding:${u(16)}">
+<div style="width:${u(300)};height:${u(300)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 100%;background-repeat:no-repeat"></div>
+<div style="display:flex;align-items:baseline;gap:${u(10)}">
+<span class="t6" style="opacity:.85">المستوى</span>
+<b class="t2">${lv} / ${max}</b>
+</div>
+<div class="p7" style="width:100%;height:${u(24)}"><b style="width:${Math.round((lv / max) * 100)}%"></b></div>
+</div></div>
+${next ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(18)}">
+<b class="t6" style="text-align:center;padding-bottom:${u(8)}">تكلفة الترقية</b>
+${row(IC.grain, 'الحبوب', cost.food)}
+${row(IC.wood, 'الخشب', cost.wood)}
+${row(IC.stone, 'الحديد', cost.stone)}
+${cost.gold ? row(IC.gold, 'الذهب', cost.gold) : ''}
+${row(IC.watch, 'الوقت', fmtTime(secs * 1000))}
+</div></div>
+${why ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(16)};text-align:center"><span class="t6" style="opacity:.7">${why}</span></div></div>`
+: `<button class="p3 t5" data-bdup="${plotId}" style="width:100%;height:${u(104)};flex:0 0 auto">ترقية</button>`}` : ''}
+${reqs.length ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(18)}">
+<b class="t6" style="text-align:center;padding-bottom:${u(8)}">شروط مسبقة</b>
+${reqs.map(r => {
+const have = r.plot ? ((st.lv && st.lv[r.plot]) || 1) : 0;
+const ok = r.plot ? have >= r.lv : null;
+return `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(6)} 0">
+<span class="t7" style="flex:1 1 auto;min-width:0;text-align:start">${r.name}</span>
+<b class="t6" style="flex:0 0 auto;color:${ok === null ? '#9AA5AE' : ok ? '#7BE3A2' : '#E06A6A'}">${r.lv}${ok === null ? ' · ليس في المدينة' : ''}</b>
+</div>`;
+}).join('')}
+</div></div>` : ''}
+</div>`;
+}
 function hospitalScreen(st) {
 const lv = hospitalLv(st), cap = hospitalCap(st), hurt = woundedOf(st);
 const job = healJob(st), left = healLeft(st);
@@ -675,6 +727,7 @@ __reg['screens'].eventsScreen=eventsScreen;
 __reg['screens'].storeScreen=storeScreen;
 __reg['screens'].allianceScreen=allianceScreen;
 __reg['screens'].researchScreen=researchScreen;
+__reg['screens'].buildDetailScreen=buildDetailScreen;
 __reg['screens'].hospitalScreen=hospitalScreen;
 __reg['screens'].buildScreen=buildScreen;
 __reg['screens'].Sound=Sound;
@@ -683,8 +736,8 @@ __reg['screens'].soundScreen=soundScreen;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, startHeal, resolveHeal, woundedOf, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, hospitalScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, startHeal, dataUpgrade, resolveHeal, woundedOf, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, buildDetailScreen, hospitalScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -708,7 +761,7 @@ wood: '<svg viewBox="0 0 96 96"><rect x="16" y="34" width="64" height="18" rx="9
 stone: '<svg viewBox="0 0 96 96"><path d="M18 62l12-22 20-4 12 18-8 16z" fill="#D8C5A1" stroke="#6B5A47" stroke-width="3"/></svg>',
 gold: '<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="30" fill="#D5A64B" stroke="#795321" stroke-width="4"/><path d="M48 34v28M40 42h16M40 54h16" stroke="#795321" stroke-width="4"/></svg>',
 };
-let world = null, screen = 'city', snd = new Sound(), qty = 100, champ = 0;
+let world = null, screen = 'city', snd = new Sound(), qty = 100, champ = 0, bdPlot = null;
 let marchMode = false, marchTarget = null, pick = {};
 const TYPE = ['horse', 'archer', 'foot', 'mage', 'chariot', 'foot'];
 function paintRes() {
@@ -807,7 +860,7 @@ if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 panelName = name;
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'hospital' ? hospitalScreen(st) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'hospital' ? hospitalScreen(st) : name === 'bd' ? buildDetailScreen(st, bdPlot) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 host.classList.add('on');
 snd.open();
 }
@@ -992,6 +1045,7 @@ if (close) { closePanel(); $('#sheet').classList.remove('on'); return; }
 const goB = e.target.closest('[data-go]');
 if (goB) { go(goB.dataset.go); return; }
 const plot = e.target.closest('[data-plot]');
+if (plot && !marchMode) { bdPlot = plot.dataset.plot; openPanel('bd'); snd.open(); return; }
 if (plot) { openSheet(plot.dataset.plot); return; }
 const up = e.target.closest('[data-up]');
 if (up) {
@@ -1126,6 +1180,14 @@ const r = startHeal(st);
 if (!r.ok) return toast(r.why);
 save(st); paintRes(); openPanel('hospital'); snd.build();
 toast('بدأ علاج ' + r.n + ' مقاتل');
+return;
+}
+const bdu = e.target.closest('[data-bdup]');
+if (bdu) {
+const r = dataUpgrade(st, bdu.dataset.bdup);
+if (!r.ok) return toast(r.why);
+save(st); paintRes(); paintCity(); openPanel('bd'); snd.build();
+toast('بدأت الترقية');
 return;
 }
 const bup = e.target.closest('[data-bup]');
