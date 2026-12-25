@@ -172,7 +172,7 @@ const next = it && !maxed ? dataResNext(it.i, cur) : null;
 const miss = it ? dataResMet(st, it.i) : [];
 const needAc = next ? (next[3] || 1) : 0;
 const acOk = (st.lv.academy || 1) >= needAc;
-const job = st.rq;
+const job = st.resJob || null;
 const why = !it ? '' : maxed ? 'أقصى مستوى'
 : job ? 'بحث قيد التنفيذ'
 : miss.length ? 'شروط مسبقة: ' + miss.map(m => m.name + ' ' + m.lv).join('، ')
