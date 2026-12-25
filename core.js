@@ -460,7 +460,7 @@ function enqueueTrain(s, line, n) {
   const cost = trainCost(line, n);
   if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
   pay(s.res, cost);
-  const job = { line, n, start: Date.now(), end: Date.now() + trainMs(line, n), cost };
+  const job = { line, n, start: Date.now(), end: Date.now() + trainMs(line, n, s), cost };
   trainQ(s).push(job);
   return { ok: true, job, n };
 }
