@@ -204,6 +204,7 @@ function load() {
     out.queue = Array.isArray(s.queue) ? s.queue : [];
     out.tq = Array.isArray(s.tq) ? s.tq : [];
     out.rq = s.rq || null;
+    out.resJob = s.resJob || null;
     out.kingdom = s.kingdom || 'k1';
     out.kingdoms = s.kingdoms && typeof s.kingdoms === 'object' ? s.kingdoms : {};
     // v1 kept the world state flat on the save. that state is Kingdom 1's.
@@ -650,6 +651,7 @@ function canResearch(s, id) {
   return { ok: true, why: '', cost };
 }
 function startResearch(s, id) {
+  if (s.resJob) return { ok: false, why: 'بحث قيد التنفيذ' };
   const chk = canResearch(s, id);
   if (!chk.ok) return chk;
   pay(s.res, chk.cost);
@@ -952,11 +954,11 @@ function dataResReqs(id) {
 /* start a real research level: gated by its prerequisites, the academy level
    the level demands, the cost, and one job at a time. */
 const resDataLevel = (s, id) => ((s.research && s.research[id]) || 0);
-const resDataBusy = s => !!s.rq;
+const resDataBusy = s => !!(s.resJob || s.rq);
 function resDataStart(s, id) {
   const r = dataResById(id);
   if (!r) return { ok: false, why: 'لا بيانات لهذا البحث' };
-  if (s.rq) return { ok: false, why: 'بحث قيد التنفيذ' };
+  if (s.resJob || s.rq) return { ok: false, why: 'بحث قيد التنفيذ' };
   const cur = resDataLevel(s, id);
   const next = dataResNext(id, cur);
   if (!next) return { ok: false, why: 'أقصى مستوى' };
@@ -967,16 +969,16 @@ function resDataStart(s, id) {
   const cost = next[1];
   if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
   pay(s.res, cost);
-  s.rq = { id, level: next[0], start: Date.now(), end: Date.now() + (next[2] || 0) * 1000, cost };
-  return { ok: true, job: s.rq };
+  s.resJob = { id, level: next[0], start: Date.now(), end: Date.now() + (next[2] || 0) * 1000, cost };
+  return { ok: true, job: s.resJob };
 }
-const resDataLeft = s => (s.rq ? Math.max(0, s.rq.end - Date.now()) : 0);
+const resDataLeft = s => (s.resJob ? Math.max(0, s.resJob.end - Date.now()) : 0);
 function finishResData(s) {
-  if (!s.rq) return null;
-  if (Date.now() < s.rq.end) return null;
+  if (!s.resJob) return null;
+  if (Date.now() < s.resJob.end) return null;
   s.research = s.research || {};
-  s.research[s.rq.id] = Math.max(resDataLevel(s, s.rq.id), s.rq.level);
-  const j = s.rq; s.rq = null;
+  s.research[s.resJob.id] = Math.max(resDataLevel(s, s.resJob.id), s.resJob.level);
+  const j = s.resJob; s.resJob = null;
   return j;
 }
 
