@@ -481,7 +481,7 @@ const row = (ic, name, val) => `<div style="display:flex;align-items:center;gap:
 <span class="ico" style="width:${u(40)};height:${u(40)};flex:0 0 auto">${ic}</span>
 <span class="t6" style="flex:1 1 auto;min-width:0;text-align:start">${name}</span>
 <b class="t5" style="flex:0 0 auto;font-variant-numeric:tabular-nums">${val}</b></div>`;
-const secs = next ? next[2] : 0;
+const later = b ? b.l.filter(x => x[0] > lv + 1 && x[0] <= lv + 4) : [];
 return `
 <div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
 ${heading(b ? b.n : base.name, { right: IC.build })}
@@ -500,20 +500,31 @@ ${row(IC.grain, 'الحبوب', cost.food)}
 ${row(IC.wood, 'الخشب', cost.wood)}
 ${row(IC.stone, 'الحديد', cost.stone)}
 ${cost.gold ? row(IC.gold, 'الذهب', cost.gold) : ''}
-${row(IC.watch, 'الوقت', fmtTime(secs * 1000))}
+${row(IC.watch, 'الوقت', fmtTime(next[2] * 1000))}
 </div></div>
-${why ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(16)};text-align:center"><span class="t6" style="opacity:.7">${why}</span></div></div>`
+${why ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(14)};text-align:center"><span class="t6" style="opacity:.7">${why}</span></div></div>`
 : `<button class="p3 t5" data-bdup="${plotId}" style="width:100%;height:${u(104)};flex:0 0 auto">ترقية</button>`}` : ''}
 ${reqs.length ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(18)}">
-<b class="t6" style="text-align:center;padding-bottom:${u(8)}">شروط مسبقة</b>
+<b class="t6" style="text-align:center;padding-bottom:${u(6)}">شروط مسبقة</b>
 ${reqs.map(r => {
 const have = r.plot ? ((st.lv && st.lv[r.plot]) || 1) : 0;
-const ok = r.plot ? have >= r.lv : null;
-return `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(6)} 0">
-<span class="t7" style="flex:1 1 auto;min-width:0;text-align:start">${r.name}</span>
-<b class="t6" style="flex:0 0 auto;color:${ok === null ? '#9AA5AE' : ok ? '#7BE3A2' : '#E06A6A'}">${r.lv}${ok === null ? ' · ليس في المدينة' : ''}</b>
+const met = r.plot ? have >= r.lv : false;
+return `<div style="display:flex;align-items:center;gap:${u(12)};padding:${u(10)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
+<span class="ico" style="width:${u(38)};height:${u(38)};flex:0 0 auto;opacity:${met ? '1' : '.6'}">${IC.build}</span>
+<span class="t6" style="flex:1 1 auto;min-width:0;text-align:start">${r.name}</span>
+<span class="t7" style="flex:0 0 auto;opacity:.75">المستوى ${r.lv}</span>
+<b class="t6" style="flex:0 0 auto;color:${met ? '#7BE3A2' : r.plot ? '#E06A6A' : '#9AA5AE'}">${met ? 'مكتمل' : r.plot ? 'ناقص' : 'ليس في المدينة'}</b>
 </div>`;
 }).join('')}
+</div></div>` : ''}
+${later.length ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(18)}">
+<b class="t6" style="text-align:center;padding-bottom:${u(6)}">المستويات القادمة</b>
+${later.map(x => `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
+<span class="t7" style="flex:0 0 auto;opacity:.8">المستوى ${x[0]}</span>
+<span class="t7" style="flex:1 1 auto;min-width:0;text-align:end;opacity:.85;font-variant-numeric:tabular-nums">${x[1][0]} · ${x[1][1]} · ${x[1][2]}${x[1][3] ? ' · ' + x[1][3] : ''}</span>
+<span class="t7" style="flex:0 0 auto;opacity:.6">${fmtTime(x[2] * 1000)}</span>
+</div>`).join('')}
+<span class="t7" style="opacity:.55;padding-top:${u(8)};text-align:center">الحبوب · الخشب · الحديد${next && next[1][3] ? ' · الذهب' : ''}</span>
 </div></div>` : ''}
 </div>`;
 }
