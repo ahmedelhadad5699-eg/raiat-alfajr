@@ -202,6 +202,8 @@ function load() {
     out.tier = { ...base.tier, ...(s.tier || {}) };
     out.form = s.form || base.form;
     out.queue = Array.isArray(s.queue) ? s.queue : [];
+    out.tq = Array.isArray(s.tq) ? s.tq : [];
+    out.rq = s.rq || null;
     out.kingdom = s.kingdom || 'k1';
     out.kingdoms = s.kingdoms && typeof s.kingdoms === 'object' ? s.kingdoms : {};
     // v1 kept the world state flat on the save. that state is Kingdom 1's.
@@ -288,7 +290,17 @@ function tick(s, dtMs) {
   }
   const fin = finishResearch(s);
   if (fin) done.push({ id: 'res:' + fin.id, kind: 'research', level: fin.level });
+  const fin2 = finishResData(s);
+  if (fin2) done.push({ id: 'resd:' + fin2.id, kind: 'research2', level: fin2.level, name: (dataResById(fin2.id) || {}).n });
   const now = Date.now();
+  s.tq = (s.tq || []).filter(j => {
+    if (j.end <= now) {
+      s.troops[j.line] = (s.troops[j.line] || 0) + j.n;
+      done.push({ id: 'tq:' + j.line, kind: 'troop', line: j.line, n: j.n });
+      return false;
+    }
+    return true;
+  });
   s.queue = s.queue.filter(j => {
     if (j.end <= now) {
       s.lv[j.id] = Math.max(s.lv[j.id] || 1, (s.lv[j.id] || 1)) + (j.kind === 'build' ? 1 : 0);
@@ -377,6 +389,31 @@ function train(s, type, n) {
   pay(s.res, cost);
   s.troops[type] = (s.troops[type] || 0) + n;
   return { ok: true, n, cost };
+}
+
+/* training queue: units are paid when the order is placed and arrive when
+   their time is up. Four slots, like the training ground in the design. */
+const TQ_SLOTS = 4;
+const TRAIN_SEC = { foot: 14, archer: 16, horse: 22, chariot: 34 };
+const trainQ = s => (Array.isArray(s.tq) ? s.tq : (s.tq = []));
+const tqRoom = s => Math.max(0, TQ_SLOTS - trainQ(s).length);
+const trainCost = (line, n) => { const t = TROOP[line]; return t ? t.cost.map(c => c * n) : [0, 0, 0, 0]; };
+const trainMs = (line, n) => (TRAIN_SEC[line] || 18) * n * 1000;
+const tqLeft = j => Math.max(0, j.end - Date.now());
+function enqueueTrain(s, line, n) {
+  const t = TROOP[line]; if (!t) return { ok: false, why: 'نوع غير معروف' };
+  n = Math.floor(n); if (n <= 0) return { ok: false, why: 'اختر عدداً' };
+  if (tqRoom(s) <= 0) return { ok: false, why: 'طابور التدريب ممتلئ' };
+  const queued = trainQ(s).reduce((a, j) => a + j.n, 0);
+  const room = armyCap(s) - totalTroops(s) - queued;
+  if (room <= 0) return { ok: false, why: 'سعة الجيش ممتلئة' };
+  n = Math.min(n, room);
+  const cost = trainCost(line, n);
+  if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
+  pay(s.res, cost);
+  const job = { line, n, start: Date.now(), end: Date.now() + trainMs(line, n), cost };
+  trainQ(s).push(job);
+  return { ok: true, job, n };
 }
 
 // the garrison a place holds: a fixed mix, then whatever is left after a fight
@@ -842,6 +879,67 @@ function dataReqs(plotId, curLv) {
     return { id, lv, name: bb ? bb.n : String(id), plot: (bb && bb.k) || null };
   });
 }
+/* ---------- the real research tree (249 items, 1,832 levels) ----------
+   research.json is shipped as its own file (js/data-r.js) and holds, per item:
+   i id, n name, p path, e effect, m max level, a academy level cap, q
+   prerequisites as "name level" strings, l levels of [level, [grain, wood,
+   iron, gold], seconds, academy level]. Nothing here is invented. */
+const RR = () => window.RAIAT_R || [];
+const dataResById = id => RR().find(x => x.i === id) || null;
+const dataResByName = n => RR().find(x => x.n === n) || null;
+const dataResMax = id => { const r = dataResById(id); return r ? r.m : 0; };
+const dataResNext = (id, curLv) => { const r = dataResById(id); return r ? (r.l.find(x => x[0] === curLv + 1) || null) : null; };
+function dataResReqs(id) {
+  const r = dataResById(id);
+  if (!r) return [];
+  return (r.q || []).map(txt => {
+    const m = String(txt).match(/^(.*)\s+(\d+)$/);
+    const nm = m ? m[1].trim() : String(txt);
+    const lv = m ? Number(m[2]) : 1;
+    const it = dataResByName(nm);
+    return { name: nm, lv, id: it ? it.i : null };
+  });
+}
+/* start a real research level: gated by its prerequisites, the academy level
+   the level demands, the cost, and one job at a time. */
+const resDataLevel = (s, id) => ((s.research && s.research[id]) || 0);
+const resDataBusy = s => !!s.rq;
+function resDataStart(s, id) {
+  const r = dataResById(id);
+  if (!r) return { ok: false, why: 'لا بيانات لهذا البحث' };
+  if (s.rq) return { ok: false, why: 'بحث قيد التنفيذ' };
+  const cur = resDataLevel(s, id);
+  const next = dataResNext(id, cur);
+  if (!next) return { ok: false, why: 'أقصى مستوى' };
+  const miss = dataResMet(s, id);
+  if (miss.length) return { ok: false, why: 'شروط مسبقة: ' + miss.map(m => m.name + ' ' + m.lv).join('، ') };
+  const needAc = next[3] || 1;
+  if ((s.lv.academy || 1) < needAc) return { ok: false, why: 'المعهد يحتاج المستوى ' + needAc };
+  const cost = next[1];
+  if (!canPay(s.res, cost)) return { ok: false, why: 'الموارد لا تكفي' };
+  pay(s.res, cost);
+  s.rq = { id, level: next[0], start: Date.now(), end: Date.now() + (next[2] || 0) * 1000, cost };
+  return { ok: true, job: s.rq };
+}
+const resDataLeft = s => (s.rq ? Math.max(0, s.rq.end - Date.now()) : 0);
+function finishResData(s) {
+  if (!s.rq) return null;
+  if (Date.now() < s.rq.end) return null;
+  s.research = s.research || {};
+  s.research[s.rq.id] = Math.max(resDataLevel(s, s.rq.id), s.rq.level);
+  const j = s.rq; s.rq = null;
+  return j;
+}
+
+function dataResMet(s, id) {
+  return dataResReqs(id).filter(r => r.id == null || ((s.research && s.research[r.id]) || 0) < r.lv);
+}
+function dataResPaths() {
+  const out = [];
+  for (const it of RR()) if (!out.includes(it.p)) out.push(it.p);
+  return out;
+}
+
 function dataUpgrade(s, plotId) {
   const b = dataBuilding(plotId);
   if (!b) return { ok: false, why: 'لا بيانات لهذا المبنى' };
@@ -1292,6 +1390,13 @@ __reg['sim'].TIER_ATK=TIER_ATK;
 __reg['sim'].TIER_DEF=TIER_DEF;
 __reg['sim'].TIER_HP=TIER_HP;
 __reg['sim'].lineTier=lineTier;
+__reg['sim'].TQ_SLOTS=TQ_SLOTS;
+__reg['sim'].TRAIN_SEC=TRAIN_SEC;
+__reg['sim'].trainQ=trainQ;
+__reg['sim'].tqRoom=tqRoom;
+__reg['sim'].trainCost=trainCost;
+__reg['sim'].trainMs=trainMs;
+__reg['sim'].tqLeft=tqLeft;
 __reg['sim'].RESEARCH=RESEARCH;
 __reg['sim'].RES_ORDER=RES_ORDER;
 __reg['sim'].resLevel=resLevel;
@@ -1311,6 +1416,14 @@ __reg['sim'].HOUSE_NAMES=HOUSE_NAMES;
 __reg['sim'].HOLD_MS=HOLD_MS;
 __reg['sim'].COUNTER_DELAY=COUNTER_DELAY;
 __reg['sim'].PROTECT_MS=PROTECT_MS;
+__reg['sim'].RR=RR;
+__reg['sim'].dataResById=dataResById;
+__reg['sim'].dataResByName=dataResByName;
+__reg['sim'].dataResMax=dataResMax;
+__reg['sim'].dataResNext=dataResNext;
+__reg['sim'].resDataLevel=resDataLevel;
+__reg['sim'].resDataBusy=resDataBusy;
+__reg['sim'].resDataLeft=resDataLeft;
 __reg['sim'].HEAL_GRAIN=HEAL_GRAIN;
 __reg['sim'].HEAL_GOLD=HEAL_GOLD;
 __reg['sim'].HEAL_SECS=HEAL_SECS;
@@ -1367,6 +1480,7 @@ __reg['sim'].totalTroops=totalTroops;
 __reg['sim'].armyCap=armyCap;
 __reg['sim'].troopPower=troopPower;
 __reg['sim'].train=train;
+__reg['sim'].enqueueTrain=enqueueTrain;
 __reg['sim'].garrison=garrison;
 __reg['sim'].setGarrison=setGarrison;
 __reg['sim'].resolveBattle=resolveBattle;
@@ -1409,6 +1523,11 @@ __reg['sim'].dataBuilding=dataBuilding;
 __reg['sim'].dataNext=dataNext;
 __reg['sim'].dataMax=dataMax;
 __reg['sim'].dataReqs=dataReqs;
+__reg['sim'].dataResReqs=dataResReqs;
+__reg['sim'].resDataStart=resDataStart;
+__reg['sim'].finishResData=finishResData;
+__reg['sim'].dataResMet=dataResMet;
+__reg['sim'].dataResPaths=dataResPaths;
 __reg['sim'].dataUpgrade=dataUpgrade;
 __reg['sim'].hospitalLv=hospitalLv;
 __reg['sim'].hospitalCap=hospitalCap;
