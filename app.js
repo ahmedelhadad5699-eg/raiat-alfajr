@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, dataBuilding, dataNext, dataReqs, dataMax, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, hospitalLv, hospitalCap, woundedOf, healJob, healLeft, healCost, HEAL_GRAIN, HEAL_GOLD, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, trainQ, tqRoom, enqueueTrain, trainCost, trainMs, tqLeft, TQ_SLOTS, LINES, RR, dataResById, dataResMax, dataResNext, dataResReqs, dataResMet, dataResPaths, resDataLevel, resDataStart, resDataLeft, resDataBusy, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, dataBuilding, dataNext, dataReqs, dataMax, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, hospitalLv, hospitalCap, woundedOf, healJob, healLeft, healCost, HEAL_GRAIN, HEAL_GOLD, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -74,6 +74,169 @@ ${CHAMPS.map((x, i) => `<button class="p5" style="width:${u(132)};height:${u(132
 <button class="p4 abs t5" style="left:${u(360)};top:${u(384)};width:${u(312)};height:${u(144)}" data-act="march">تجهيز مسير</button>
 <button class="p2 abs t5" style="left:${u(696)};top:${u(384)};width:${u(312)};height:${u(144)}" data-act="form">التشكيل</button>
 </div></div>`;
+}
+const REC_BATCH = 100;
+const RG = `<defs><linearGradient id="rgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".55" stop-color="#D5A64B"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
+const BOW = `<svg viewBox="0 0 96 96">${RG}<path d="M30 16c26 8 26 56 0 64" fill="none" stroke="#D5A64B" stroke-width="6" stroke-linecap="round"/><path d="M30 16v64" stroke="#FFE18A" stroke-width="3"/><path d="M30 48h44" stroke="#A98145" stroke-width="4"/><path d="M70 42l8 6-8 6z" fill="#FFE18A" stroke="#795321" stroke-width="2"/></svg>`;
+const WHEEL = `<svg viewBox="0 0 96 96">${RG}<circle cx="48" cy="52" r="24" fill="none" stroke="#D5A64B" stroke-width="6"/><path d="M48 28v48M24 52h48M31 35l34 34M65 35L31 69" stroke="#A98145" stroke-width="4"/><path d="M26 20h44l-6 10H32z" fill="#B52D32" stroke="#795321" stroke-width="3"/></svg>`;
+const recIcon = k => k === 'foot' ? IC.crest : k === 'horse' ? IC.horse : k === 'archer' ? BOW : WHEEL;
+function recruitScreen(st) {
+const sel = (st && st.rsel) || 'horse';
+const troops = (st && st.troops) || {};
+const total = totalTroops(st);
+const cap = armyCap(st);
+const q = trainQ(st);
+const t = TROOP[sel];
+const resOf = [st.res.food, st.res.wood, st.res.stone, st.res.gold];
+const affordMax = Math.min(...t.cost.map((c, i) => c > 0 ? Math.floor(resOf[i] / c) : 1e9));
+const n = Math.max(0, Math.min(REC_BATCH, Math.floor(affordMax / 10) * 10)) || 10;
+const cost = trainCost(sel, n);
+const ms = trainMs(sel, n);
+const have = troops[sel] || 0;
+const afford = canPay(st.res, cost);
+const why = q.length >= TQ_SLOTS ? 'طابور التدريب ممتلئ'
+: total + q.reduce((a, j) => a + j.n, 0) >= cap ? 'سعة الجيش ممتلئة'
+: !afford ? 'الموارد لا تكفي' : '';
+const row = (ic, name, val) => `<div style="display:flex;align-items:center;gap:${u(12)};padding:${u(5)} 0">
+<span class="ico" style="width:${u(36)};height:${u(36)};flex:0 0 auto">${ic}</span>
+<span class="t6" style="flex:1 1 auto;min-width:0;text-align:start">${name}</span>
+<b class="t5" style="flex:0 0 auto;font-variant-numeric:tabular-nums">${val}</b></div>`;
+const card = (title, body, extra = '') => `<div class="uicard" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(10)} ${u(16)}">
+<b class="t6" style="text-align:center;padding-bottom:${u(4)}">${title}</b>${body}${extra}</div></div>`;
+const lineCard = k => {
+const on = k === sel;
+const share = total ? Math.round(((troops[k] || 0) / total) * 100) : 0;
+return `<button data-rec="${k}" style="flex:1 1 0;min-width:0;height:${u(196)};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${u(4)};padding:${u(8)} ${u(4)};border:${u(2)} solid ${on ? '#E8B34A' : 'rgba(232,179,74,.35)'};border-radius:${u(12)};background:${on ? 'linear-gradient(180deg,rgba(60,48,30,.95),rgba(28,22,16,.95))' : 'linear-gradient(180deg,rgba(38,32,26,.92),rgba(20,17,14,.92))'};box-shadow:${on ? '0 0 ' + u(14) + ' rgba(232,179,74,.35)' : 'none'}">
+<span class="ico" style="width:${u(62)};height:${u(62)};opacity:${on ? 1 : .8}">${recIcon(k)}</span>
+<span class="t7" style="text-align:center">${TROOP[k].name}</span>
+<b class="t6" dir="ltr" style="color:${on ? '#FFE7A8' : '#CDB894'}">${share}%</b>
+</button>`;
+};
+const slot = (j, i) => {
+if (!j) return `<div style="flex:1 1 0;min-width:0;height:${u(196)};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${u(4)};border:${u(1)} dashed rgba(232,179,74,.25);border-radius:${u(10)}">
+<span class="ico" style="width:${u(44)};height:${u(44)};opacity:.3">${IC.crest}</span>
+<span class="t7" style="opacity:.45">فارغ</span></div>`;
+const left = tqLeft(j), span = Math.max(1, j.end - j.start);
+const pct = Math.round((1 - left / span) * 100);
+return `<div style="flex:1 1 0;min-width:0;height:${u(196)};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${u(4)};padding:${u(6)} ${u(3)};border:${u(1)} solid rgba(232,179,74,.35);border-radius:${u(10)};background:rgba(20,17,14,.6)">
+<span class="ico" style="width:${u(40)};height:${u(40)}">${recIcon(j.line)}</span>
+<span class="t7" dir="ltr" style="font-variant-numeric:tabular-nums;color:#FFE7A8">${fmtTime(left)}</span>
+<span class="t7" dir="ltr" style="opacity:.75">×${j.n}</span>
+<div class="p7" style="width:88%;height:${u(12)}"><b style="width:${pct}%"></b></div>
+</div>`;
+};
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+<div class="abs uibl" style="left:${u(8)};top:${u(300)};width:${u(83)};height:${u(245)}"></div>
+<div class="abs uibr" style="right:${u(8)};top:${u(300)};width:${u(90)};height:${u(262)}"></div>
+<div class="abs uitb" style="left:${u(24)};right:${u(24)};top:${u(24)};height:${u(120)};display:flex;align-items:center;justify-content:center">
+<b class="t2" style="color:#FFE7A8;text-shadow:0 ${u(2)} ${u(4)} rgba(0,0,0,.6)">التجنيد</b></div>
+<button class="abs uibp" style="right:${u(30)};top:${u(34)};width:${u(92)};height:${u(97)};z-index:5" data-close></button>
+<div class="scroller abs" style="left:${u(52)};right:${u(52)};top:${u(164)};bottom:${u(28)};display:flex;flex-direction:column;justify-content:space-between;gap:${u(10)}">
+<div style="display:flex;gap:${u(8)};flex:0 0 auto">${LINES.map(lineCard).join('')}</div>
+<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto"><div style="display:flex;flex-direction:column;gap:${u(6)};padding:${u(8)} ${u(6)}">
+<div style="display:flex;justify-content:center;padding:${u(6)} 0 ${u(2)}"><span class="ico" style="width:${u(210)};height:${u(210)};opacity:.95">${recIcon(sel)}</span></div>
+<div style="display:flex;align-items:center;gap:${u(10)};padding:0 ${u(6)}">
+<span class="ico" style="width:${u(56)};height:${u(56)}">${recIcon(sel)}</span>
+<b class="t2" style="flex:1 1 auto;text-align:start;color:#FFE7A8">${t.name}</b>
+<span class="t7" style="opacity:.8">المتاح لديك</span>
+<b class="t4" dir="ltr" style="color:#FFE7A8">${have}</b>
+</div>
+${card('تكلفة التجنيد ×' + n,
+(cost[0] > 0 ? row(IC.grain, 'الحبوب', cost[0]) : '') +
+(cost[1] > 0 ? row(IC.wood, 'الخشب', cost[1]) : '') +
+(cost[2] > 0 ? row(IC.stone, 'الحديد', cost[2]) : '') +
+(cost[3] > 0 ? row(IC.gold, 'الذهب', cost[3]) : '') +
+row(IC.watch, 'وقت التدريب', fmtTime(ms)))}
+<div style="display:flex;flex-direction:column;align-items:center;gap:${u(4)};padding-top:${u(2)}">
+${why ? `<b class="t7" style="color:#F0C97A;opacity:.9">${why}</b>` : ''}
+<button class="uigold t5" ${why ? 'disabled style="width:' + u(470) + ';height:' + u(128) + ';opacity:.5"' : `data-recgo="${sel}:${n}" style="width:${u(470)};height:${u(128)}"`}>تجنيد</button>
+</div>
+</div></div>
+${card('طابور التدريب', `<div style="display:flex;gap:${u(8)};padding-top:${u(4)}">${[0, 1, 2, 3].map(i => slot(q[i], i)).join('')}</div>`)}
+${card('سعة الثكنة', `<div style="display:flex;align-items:center;justify-content:space-between;padding:${u(6)} 0">
+<span class="t7" style="opacity:.8">${q.reduce((a, j) => a + j.n, 0) ? 'في الطابور ' + q.reduce((a, j) => a + j.n, 0) : 'لا شيء في الطابور'}</span>
+<b class="t5" dir="ltr" style="color:#FFE7A8">${total} / ${cap}</b></div>
+<div class="p7" style="width:100%;height:${u(18)}"><b style="width:${Math.min(100, Math.round(total / cap * 100))}%"></b></div>`)}
+</div>`;
+}
+function researchTreeScreen(st) {
+const paths = dataResPaths();
+const path = (st && st.rpath && paths.includes(st.rpath)) ? st.rpath : paths[0];
+const items = RR().filter(x => x.p === path);
+const sel = (st && st.rsel && items.some(x => x.i === st.rsel)) ? st.rsel : (items[0] || {}).i;
+const it = dataResById(sel);
+const cur = it ? resDataLevel(st, it.i) : 0;
+const maxed = it ? cur >= it.m : true;
+const next = it && !maxed ? dataResNext(it.i, cur) : null;
+const miss = it ? dataResMet(st, it.i) : [];
+const needAc = next ? (next[3] || 1) : 0;
+const acOk = (st.lv.academy || 1) >= needAc;
+const job = st.rq;
+const why = !it ? '' : maxed ? 'أقصى مستوى'
+: job ? 'بحث قيد التنفيذ'
+: miss.length ? 'شروط مسبقة: ' + miss.map(m => m.name + ' ' + m.lv).join('، ')
+: !acOk ? 'المعهد يحتاج المستوى ' + needAc
+: !canPay(st.res, next[1]) ? 'الموارد لا تكفي' : '';
+const state = x => {
+const c = resDataLevel(st, x.i);
+if (c >= x.m) return { t: 'مكتمل', c: '#7BE3A2' };
+if (job && job.id === x.i) return { t: 'قيد البحث', c: '#8FD3FF' };
+if (dataResMet(st, x.i).length) return { t: 'مقفل', c: '#9AA5AE' };
+return { t: 'متاح', c: '#E8B34A' };
+};
+const costRow = (ic, name, val) => `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(4)} 0">
+<span class="ico" style="width:${u(32)};height:${u(32)};flex:0 0 auto">${ic}</span>
+<span class="t7" style="flex:1 1 auto;min-width:0;text-align:start">${name}</span>
+<b class="t6" dir="ltr" style="flex:0 0 auto">${val}</b></div>`;
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+<div class="abs uitb" style="left:${u(24)};right:${u(24)};top:${u(24)};height:${u(120)};display:flex;align-items:center;justify-content:center">
+<b class="t2" style="color:#FFE7A8">الأكاديمية</b></div>
+<button class="abs uibp" style="right:${u(30)};top:${u(34)};width:${u(92)};height:${u(97)};z-index:5" data-close></button>
+<div class="abs scroller" style="left:${u(52)};right:${u(52)};top:${u(164)};bottom:${u(20)};display:flex;flex-direction:column;gap:${u(8)}">
+<div style="display:flex;flex-wrap:wrap;gap:${u(6)};flex:0 0 auto">
+${paths.map(pp => `<button data-rpath="${pp}" class="t7" style="flex:0 0 auto;padding:${u(8)} ${u(14)};border-radius:${u(10)};border:${u(1)} solid rgba(232,179,74,${pp === path ? '.85' : '.3'});background:${pp === path ? 'rgba(232,179,74,.18)' : 'rgba(20,17,14,.6)'};color:${pp === path ? '#FFE7A8' : '#CDB894'}">${pp}</button>`).join('')}
+</div>
+<div class="uicard" style="position:relative;width:100%;flex:1 1 auto;min-height:0"><div class="in" style="display:flex;flex-direction:column;height:100%;padding:${u(8)} ${u(14)}">
+<b class="t6" style="text-align:center;padding-bottom:${u(4)}">${path} · ${items.length} بحثاً</b>
+<div class="scroller" style="flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:${u(4)}">
+${items.map(x => { const sd = state(x); const on = x.i === sel; return `<button data-ritem="${x.i}" style="display:flex;align-items:center;gap:${u(8)};padding:${u(7)} ${u(8)};border-radius:${u(8)};border:${u(1)} solid ${on ? '#E8B34A' : 'rgba(232,179,74,.18)'};background:${on ? 'rgba(232,179,74,.12)' : 'transparent'}">
+<span class="t7" style="flex:1 1 auto;min-width:0;text-align:start">${x.n}</span>
+<span class="t7" dir="ltr" style="opacity:.85;flex:0 0 auto">${resDataLevel(st, x.i)} / ${x.m}</span>
+<b class="t7" style="color:${sd.c};flex:0 0 auto;width:${u(96)};text-align:end;white-space:nowrap">${sd.t}</b>
+</button>`; }).join('')}
+</div>
+</div></div>
+<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto"><div style="display:flex;flex-direction:column;gap:${u(4)};padding:${u(8)} ${u(6)}">
+<div style="display:flex;align-items:baseline;gap:${u(10)};padding:0 ${u(8)}">
+<b class="t4" style="flex:1 1 auto;text-align:start;color:#FFE7A8">${it ? it.n : ''}</b>
+<span class="t7" dir="ltr" style="opacity:.85">${cur} / ${it ? it.m : 0}</span>
+</div>
+<div class="t7" style="padding:0 ${u(8)};opacity:.8;text-align:start">${it ? it.e : ''}</div>
+${next ? `<div style="padding:${u(2)} ${u(8)}">
+${costRow(IC.grain, 'الحبوب', next[1][0])}${costRow(IC.wood, 'الخشب', next[1][1])}${costRow(IC.stone, 'الحديد', next[1][2])}${next[1][3] ? costRow(IC.gold, 'الذهب', next[1][3]) : ''}
+${costRow(IC.watch, 'الوقت', fmtTime((next[2] || 0) * 1000))}
+${costRow(IC.build, 'المعهد', next[3] || 1)}
+</div>` : ''}
+${(it && dataResReqs(it.i).length) ? `<div style="padding:${u(2)} ${u(8)}">
+<span class="t7" style="opacity:.6">شروط مسبقة</span>
+${dataResReqs(it.i).map(r => `<div style="display:flex;gap:${u(8)};padding:${u(3)} 0">
+<span class="t7" style="flex:1 1 auto;text-align:start">${r.name}</span>
+<span class="t7" style="opacity:.8">المستوى ${r.lv}</span>
+<b class="t7" style="color:${(resDataLevel(st, r.id) >= r.lv) ? '#7BE3A2' : '#E06A6A'}">${(resDataLevel(st, r.id) >= r.lv) ? 'مكتمل' : 'ناقص'}</b>
+</div>`).join('')}
+</div>` : ''}
+<div style="display:flex;flex-direction:column;align-items:center;gap:${u(4)};padding-top:${u(2)}">
+${why ? `<b class="t7" style="color:#F0C97A;opacity:.9">${why}</b>` : ''}
+<button class="uigold t5" ${why ? 'disabled style="width:' + u(440) + ';height:' + u(118) + ';opacity:.5"' : `data-resstart="${it.i}" style="width:${u(440)};height:${u(118)}"`}>ابدأ البحث</button>
+</div>
+</div></div>
+${job ? `<div class="uicard" style="width:100%;flex:0 0 auto"><div class="in" style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} ${u(14)}">
+<span class="t7" style="flex:1 1 auto;text-align:start">${(dataResById(job.id) || {}).n} — المستوى ${job.level}</span>
+<b class="t5" dir="ltr" style="color:#FFE7A8">${fmtTime(resDataLeft(st))}</b>
+</div></div>` : ''}
+</div>`;
 }
 function formScreen(st = null) {
 const fm = formOf(st);
@@ -531,8 +694,12 @@ return head + later.map(x => `<div style="${cols};padding:${u(7)} 0;border-top:$
 </div>
 <div class="abs" style="left:0;right:0;bottom:0;height:${u(224)};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${u(8)};padding-bottom:${u(10)};background:linear-gradient(180deg,rgba(12,10,9,0),rgba(12,10,9,.92) 45%)">
 ${why ? `<b class="t7" style="color:#F0C97A;opacity:.9">${why}</b>` : ''}
-${why ? `<button class="uigold t4" style="width:${u(520)};height:${u(124)};opacity:.5" disabled>ترقية</button>`
-: `<button class="uigold t4" data-bdup="${plotId}" style="width:${u(520)};height:${u(124)}">ترقية</button>`}
+<div style="display:flex;align-items:center;gap:${u(12)}">
+${why ? `<button class="uigold t4" style="width:${u(400)};height:${u(124)};opacity:.5" disabled>ترقية</button>`
+: `<button class="uigold t4" data-bdup="${plotId}" style="width:${u(400)};height:${u(124)}">ترقية</button>`}
+${(plotId === 'barracks' || plotId === 'stables') ? `<button class="uiblue t5" data-openrec style="width:${u(230)};height:${u(124)}">التجنيد</button>` : ''}
+${plotId === 'academy' ? `<button class="uiblue t5" data-openres style="width:${u(230)};height:${u(124)}">البحث</button>` : ''}
+</div>
 </div>`;
 }
 function hospitalScreen(st) {
@@ -736,6 +903,8 @@ ${row('sfx', 'المؤثرات', IC.quest, c.sfx, c.svol)}
 __reg['screens'].CHAMPS=CHAMPS;
 __reg['screens'].CITY_BUILDINGS=CITY_BUILDINGS;
 __reg['screens'].armyScreen=armyScreen;
+__reg['screens'].recruitScreen=recruitScreen;
+__reg['screens'].researchTreeScreen=researchTreeScreen;
 __reg['screens'].formScreen=formScreen;
 __reg['screens'].defenceScreen=defenceScreen;
 __reg['screens'].questsScreen=questsScreen;
@@ -754,8 +923,8 @@ __reg['screens'].soundScreen=soundScreen;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, startHeal, dataUpgrade, resolveHeal, woundedOf, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, buildDetailScreen, hospitalScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueueTrain, resDataStart, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, startHeal, dataUpgrade, resolveHeal, woundedOf, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, recruitScreen, researchTreeScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, buildDetailScreen, hospitalScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -878,9 +1047,12 @@ if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
 panelName = name;
 const host = $('#panel');
-host.innerHTML = name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'hospital' ? hospitalScreen(st) : name === 'bd' ? buildDetailScreen(st, bdPlot) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+host.innerHTML = panelHTML(name);
 host.classList.add('on');
 snd.open();
+}
+function panelHTML(name) {
+return name === 'restree' ? researchTreeScreen(st) : name === 'recruit' ? recruitScreen(st) : name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'hospital' ? hospitalScreen(st) : name === 'bd' ? buildDetailScreen(st, bdPlot) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 }
 let panelName = null;
 function closePanel() { panelName = null; $('#panel').classList.remove('on'); $('#panel').innerHTML = ''; }
@@ -1200,6 +1372,28 @@ save(st); paintRes(); openPanel('hospital'); snd.build();
 toast('بدأ علاج ' + r.n + ' مقاتل');
 return;
 }
+const ors = e.target.closest('[data-openres]');
+if (ors) { openPanel('restree'); snd.open(); return; }
+const rpx = e.target.closest('[data-rpath]');
+if (rpx) { st.rpath = rpx.dataset.rpath; st.rsel = null; save(st); openPanel('restree'); snd.tap(); return; }
+const ri = e.target.closest('[data-ritem]');
+if (ri) { st.rsel = Number(ri.dataset.ritem); save(st); openPanel('restree'); snd.tap(); return; }
+const rss = e.target.closest('[data-resstart]');
+if (rss) {
+const r = resDataStart(st, Number(rss.dataset.resstart));
+if (!r.ok) return toast(r.why);
+save(st); paintRes(); openPanel('restree'); snd.build(); return;
+}
+const orr = e.target.closest('[data-openrec]');
+if (orr) { openPanel('recruit'); snd.open(); return; }
+const rc = e.target.closest('[data-rec]');
+if (rc) { st.rsel = rc.dataset.rec; save(st); openPanel('recruit'); snd.tap(); return; }
+const rcg = e.target.closest('[data-recgo]');
+if (rcg) {
+const [rln, rn] = rcg.dataset.recgo.split(':'); const r = enqueueTrain(st, rln, Number(rn) || 100);
+if (!r.ok) return toast(r.why);
+save(st); paintRes(); openPanel('recruit'); snd.train(); return;
+}
 const bdu = e.target.closest('[data-bdup]');
 if (bdu) {
 const r = dataUpgrade(st, bdu.dataset.bdup);
@@ -1301,11 +1495,14 @@ if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ?
 if (done.length) {
 save(st); paintCity();
 done.forEach(j => {
-if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); snd.done(); if (panelName === 'research') openPanel('research'); }
+if (j.kind === 'troop') { toast('اكتمل تدريب ' + j.n + ' ' + (TROOP[j.line] ? TROOP[j.line].name : '')); snd.done(); if (panelName === 'recruit') openPanel('recruit'); }
+else if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); snd.done(); if (panelName === 'research') openPanel('research'); }
 else { toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id)); snd.done(); if (panelName === 'build') openPanel('build'); }
 });
 }
 else paintRes();
+if (panelName === 'recruit') { const h = $('#panel'); if (h) h.innerHTML = panelHTML('recruit'); }
+if (panelName === 'restree') { const h = $('#panel'); if (h) h.innerHTML = panelHTML('restree'); }
 if (fought.length) {
 save(st); paintBadge(); paintRes();
 const vic = fought.find(f => f.type === 'victory'), def = fought.find(f => f.type === 'defeat');
