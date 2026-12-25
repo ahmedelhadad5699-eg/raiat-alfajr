@@ -824,6 +824,44 @@ function attackLog(s, n) {
 }
 
 
+/* ---------- the reference data ----------
+   The design data ships as plain JSON next to the game: 31 buildings with 871
+   levels, 249 research items with 1,832 levels and 69 heroes. The thirteen
+   buildings that stand on the city plate carry a plot key, so the upgrade
+   chain reads its real cost, its real time and its real prerequisites from
+   there instead of from a formula. */
+const DB = () => (typeof window !== 'undefined' && window.RAIAT_B) || [];
+function dataBuilding(plotId) { return DB().find(b => b.k === plotId) || null; }
+function dataNext(plotId, curLv) { const b = dataBuilding(plotId); return b ? (b.l.find(x => x[0] === curLv + 1) || null) : null; }
+function dataMax(plotId) { const b = dataBuilding(plotId); return b ? b.m : 0; }
+function dataReqs(plotId, curLv) {
+  const n = dataNext(plotId, curLv);
+  if (!n) return [];
+  return (n[3] || []).map(([id, lv]) => {
+    const bb = DB().find(x => x.i === id);
+    return { id, lv, name: bb ? bb.n : String(id), plot: (bb && bb.k) || null };
+  });
+}
+function dataUpgrade(s, plotId) {
+  const b = dataBuilding(plotId);
+  if (!b) return { ok: false, why: 'لا بيانات لهذا المبنى' };
+  const cur = (s.lv && s.lv[plotId]) || 1;
+  const next = dataNext(plotId, cur);
+  if (!next) return { ok: false, why: 'أقصى مستوى' };
+  for (const r of dataReqs(plotId, cur)) {
+    if (!r.plot) continue;                                  // not on the plate yet: it cannot block
+    if (((s.lv && s.lv[r.plot]) || 1) < r.lv) return { ok: false, why: 'يحتاج ' + r.name + ' مستوى ' + r.lv };
+  }
+  const cost = { food: next[1][0], wood: next[1][1], stone: next[1][2], gold: next[1][3] };
+  if (!canPay(s.res, [cost.food, cost.wood, cost.stone, cost.gold])) return { ok: false, why: 'الموارد لا تكفي' };
+  if ((s.queue || []).some(j => j.id === plotId)) return { ok: false, why: 'المبنى قيد الترقية' };
+  if (s.queue.length >= 2) return { ok: false, why: 'قائمة البناء ممتلئة' };
+  pay(s.res, [cost.food, cost.wood, cost.stone, cost.gold]);
+  const ms = Math.round((next[2] || 60) * 1000 * buildMult(s));
+  s.queue.push({ id: plotId, kind: 'build', start: Date.now(), end: Date.now() + ms, cost: [cost.food, cost.wood, cost.stone, cost.gold] });
+  return { ok: true, ms, cost };
+}
+
 /* ---------- the hospital ----------
    A share of the men lost in a fight are wounded, not dead: they go into the
    hospital pool, and the hospital heals as many as its level has beds for, for
@@ -1367,6 +1405,11 @@ __reg['sim'].setProtection=setProtection;
 __reg['sim'].wallBonus=wallBonus;
 __reg['sim'].heldCities=heldCities;
 __reg['sim'].attackLog=attackLog;
+__reg['sim'].dataBuilding=dataBuilding;
+__reg['sim'].dataNext=dataNext;
+__reg['sim'].dataMax=dataMax;
+__reg['sim'].dataReqs=dataReqs;
+__reg['sim'].dataUpgrade=dataUpgrade;
 __reg['sim'].hospitalLv=hospitalLv;
 __reg['sim'].hospitalCap=hospitalCap;
 __reg['sim'].woundedOf=woundedOf;
