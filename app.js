@@ -1580,7 +1580,8 @@ if (rallied.length) { save(st); paintRes(); rallied.forEach(r => { toast(r.win ?
 if (done.length) {
 save(st); paintCity();
 done.forEach(j => {
-if (j.kind === 'troop') { toast('اكتمل تدريب ' + j.n + ' ' + (TROOP[j.line] ? TROOP[j.line].name : '')); snd.done(); if (panelName === 'recruit') openPanel('recruit'); }
+if (j.kind === 'research2') { toast('اكتمل البحث: ' + (j.name || '') + ' مستوى ' + j.level); snd.done(); if (panelName === 'restree') openPanel('restree'); }
+else if (j.kind === 'troop') { toast('اكتمل تدريب ' + j.n + ' ' + (TROOP[j.line] ? TROOP[j.line].name : '')); snd.done(); if (panelName === 'recruit') openPanel('recruit'); }
 else if (j.kind === 'research') { toast('اكتمل البحث: ' + RESEARCH[j.id.slice(4)].name + ' مستوى ' + j.level); snd.done(); if (panelName === 'research') openPanel('research'); }
 else { toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id)); snd.done(); if (panelName === 'build') openPanel('build'); }
 });
