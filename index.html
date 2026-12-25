@@ -84,7 +84,7 @@ display:flex;align-items:center;justify-content:center;font-size:calc(72 * var(-
 text-shadow:0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.7)}
 .ico{width:calc(48 * var(--u));height:calc(48 * var(--u));flex:0 0 auto}
 .ico svg{width:100%;height:100%;display:block}
-.citybg{position:absolute;inset:0;background-color:#211A19;background-image:var(--art-city);background-size:cover;background-position:50% 50%;opacity:0;transition:opacity .2s ease-out}
+.citybg{position:absolute;inset:0;background-color:#211A19;background-image:var(--art-city);background-size:calc(var(--u) * 1313) auto;background-position:50% 0;background-repeat:no-repeat;opacity:0;transition:opacity .2s ease-out}
 html.art-on .citybg{opacity:1}
 .citybg:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,23,35,.5),rgba(11,23,35,0) 22%,rgba(11,23,35,0) 70%,rgba(11,23,35,.8))}
 .mapvig{background:radial-gradient(120% 80% at 50% 45%,transparent 45%,rgba(33,26,25,.5) 100%);pointer-events:none;z-index:3}
@@ -159,7 +159,7 @@ filter:drop-shadow(0 calc(6 * var(--u)) calc(10 * var(--u)) rgba(30,18,6,.55))}
 <link rel="stylesheet" href="a1.css">
 <link rel="stylesheet" href="a5.css">
 <link rel="stylesheet" href="a6.css">
-<link rel="preload" as="image" href="art/img2-city600.68a593cb.webp" fetchpriority="high"><link rel="preload" as="image" href="art/img6-cityground.9667d12e.webp" fetchpriority="high"></head>
+<link rel="preload" as="image" href="art/img2-city600.8bbb421f.webp" fetchpriority="high"><link rel="preload" as="image" href="art/img6-cityground.9667d12e.webp" fetchpriority="high"></head>
 <body>
 <div class="app"><div id="bootv"><div class="sp"></div><span>جارٍ التحميل</span></div>
   <section class="screen on" id="screen-city"></section>
@@ -170,7 +170,7 @@ filter:drop-shadow(0 calc(6 * var(--u)) calc(10 * var(--u)) rgba(30,18,6,.55))}
 </div>
 
 <script src="data-b.js"></script>
-<script>(function(){var d=document.documentElement,shown=false;function show(){if(shown)return;shown=true;d.classList.add("art-on")}var u=["art/img2-city600.68a593cb.webp", "art/img6-cityground.9667d12e.webp"],left=u.length,t=setTimeout(show,15000);if(!left){show()}u.forEach(function(s){var i=new Image();i.onload=i.onerror=function(){if(--left<=0){clearTimeout(t);show()}};i.src=s})})();</script>
+<script>(function(){var d=document.documentElement,shown=false;function show(){if(shown)return;shown=true;d.classList.add("art-on")}var u=["art/img2-city600.8bbb421f.webp", "art/img6-cityground.9667d12e.webp"],left=u.length,t=setTimeout(show,15000);if(!left){show()}u.forEach(function(s){var i=new Image();i.onload=i.onerror=function(){if(--left<=0){clearTimeout(t);show()}};i.src=s})})();</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
