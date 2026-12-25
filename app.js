@@ -477,54 +477,58 @@ const cost = next ? { food: next[1][0], wood: next[1][1], stone: next[1][2], gol
 const afford = cost ? canPay(st.res, [cost.food, cost.wood, cost.stone, cost.gold]) : false;
 const unmet = reqs.filter(r => r.plot && ((st.lv && st.lv[r.plot]) || 1) < r.lv);
 const why = busy ? 'قيد الترقية' : !next ? 'أقصى مستوى' : unmet.length ? 'شروط مسبقة غير مكتملة' : !afford ? 'الموارد لا تكفي' : '';
-const row = (ic, name, val) => `<div style="display:flex;align-items:center;gap:${u(12)};padding:${u(8)} 0">
-<span class="ico" style="width:${u(40)};height:${u(40)};flex:0 0 auto">${ic}</span>
+const row = (ic, name, val) => `<div style="display:flex;align-items:center;gap:${u(12)};padding:${u(6)} 0">
+<span class="ico" style="width:${u(38)};height:${u(38)};flex:0 0 auto">${ic}</span>
 <span class="t6" style="flex:1 1 auto;min-width:0;text-align:start">${name}</span>
 <b class="t5" style="flex:0 0 auto;font-variant-numeric:tabular-nums">${val}</b></div>`;
 const later = b ? b.l.filter(x => x[0] > lv + 1 && x[0] <= lv + 4) : [];
 return `
 <div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
-${heading(b ? b.n : base.name, { right: IC.build })}
-<div class="scroller abs" style="left:${u(24)};right:${u(24)};top:${u(240)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(12)}">
-<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;align-items:center;gap:${u(10)};padding:${u(16)}">
-<div style="width:${u(300)};height:${u(300)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 100%;background-repeat:no-repeat"></div>
-<div style="display:flex;align-items:baseline;gap:${u(10)}">
-<span class="t6" style="opacity:.85">المستوى</span>
-<b class="t2" dir="ltr">${lv} / ${max}</b>
+<div class="abs uibl" style="left:${u(8)};top:${u(300)};width:${u(83)};height:${u(245)}"></div>
+<div class="abs uibr" style="right:${u(8)};top:${u(300)};width:${u(90)};height:${u(262)}"></div>
+<div class="abs uitb" style="left:${u(24)};right:${u(24)};top:${u(24)};height:${u(120)};display:flex;align-items:center;justify-content:center">
+<b class="t2" style="color:#FFE7A8;text-shadow:0 ${u(2)} ${u(4)} rgba(0,0,0,.6)">${b ? b.n : base.name}</b>
 </div>
-<div class="p7" style="width:100%;height:${u(24)}"><b style="width:${Math.round((lv / max) * 100)}%"></b></div>
+<button class="abs uibp" style="right:${u(30)};top:${u(34)};width:${u(92)};height:${u(97)};z-index:5" data-close></button>
+<div class="scroller abs" style="left:${u(70)};right:${u(70)};top:${u(170)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(14)}">
+<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(22)} 0"><div style="display:flex;flex-direction:column;align-items:center;gap:${u(8)}">
+<div style="width:${u(280)};height:${u(280)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 100%;background-repeat:no-repeat"></div>
+<div style="display:flex;align-items:baseline;gap:${u(10)}">
+<span class="t6" style="color:#E8CFA0">المستوى</span>
+<b class="t2" dir="ltr" style="color:#FFE7A8">${lv} / ${max}</b>
+</div>
+<div class="p7" style="width:80%;height:${u(24)}"><b style="width:${Math.round((lv / max) * 100)}%"></b></div>
 </div></div>
-${next ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(18)}">
-<b class="t6" style="text-align:center;padding-bottom:${u(8)}">تكلفة الترقية</b>
+${next ? `<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(18)}"><div style="display:flex;flex-direction:column">
+<b class="t6" style="text-align:center;padding-bottom:${u(6)};color:#FFE7A8">تكلفة الترقية</b>
 ${row(IC.grain, 'الحبوب', cost.food)}
 ${row(IC.wood, 'الخشب', cost.wood)}
 ${row(IC.stone, 'الحديد', cost.stone)}
 ${cost.gold ? row(IC.gold, 'الذهب', cost.gold) : ''}
 ${row(IC.watch, 'الوقت', fmtTime(next[2] * 1000))}
-</div></div>
-${why ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(14)};text-align:center"><span class="t6" style="opacity:.7">${why}</span></div></div>`
-: `<button class="p3 t5" data-bdup="${plotId}" style="width:100%;height:${u(104)};flex:0 0 auto">ترقية</button>`}` : ''}
-${reqs.length ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(18)}">
-<b class="t6" style="text-align:center;padding-bottom:${u(6)}">شروط مسبقة</b>
+${why ? `<span class="t7" style="text-align:center;opacity:.8;padding-top:${u(6)}">${why}</span>` : ''}
+</div></div>` : ''}
+${why ? '' : `<button class="uigold t4" data-bdup="${plotId}" style="width:100%;height:${u(140)};flex:0 0 auto">ترقية</button>`}
+${reqs.length ? `<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(18)}"><div style="display:flex;flex-direction:column">
+<b class="t6" style="text-align:center;padding-bottom:${u(4)};color:#FFE7A8">شروط مسبقة</b>
 ${reqs.map(r => {
 const have = r.plot ? ((st.lv && st.lv[r.plot]) || 1) : 0;
 const met = r.plot ? have >= r.lv : false;
-return `<div style="display:flex;align-items:center;gap:${u(12)};padding:${u(10)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
-<span class="ico" style="width:${u(38)};height:${u(38)};flex:0 0 auto;opacity:${met ? '1' : '.6'}">${IC.build}</span>
+return `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
+<span class="ico" style="width:${u(34)};height:${u(34)};flex:0 0 auto;opacity:${met ? '1' : '.6'}">${IC.build}</span>
 <span class="t6" style="flex:1 1 auto;min-width:0;text-align:start">${r.name}</span>
-<span class="t7" style="flex:0 0 auto;opacity:.75">المستوى ${r.lv}</span>
-<b class="t6" style="flex:0 0 auto;color:${met ? '#7BE3A2' : r.plot ? '#E06A6A' : '#9AA5AE'}">${met ? 'مكتمل' : r.plot ? 'ناقص' : 'ليس في المدينة'}</b>
+<span class="t7" style="flex:0 0 auto;opacity:.8">المستوى ${r.lv}</span>
+<b class="t7" style="flex:0 0 auto;color:${met ? '#7BE3A2' : r.plot ? '#E06A6A' : '#9AA5AE'}">${met ? 'مكتمل' : r.plot ? 'ناقص' : 'ليس في المدينة'}</b>
 </div>`;
 }).join('')}
 </div></div>` : ''}
-${later.length ? `<div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(18)}">
-<b class="t6" style="text-align:center;padding-bottom:${u(6)}">المستويات القادمة</b>
+${later.length ? `<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(18)}"><div style="display:flex;flex-direction:column">
+<b class="t6" style="text-align:center;padding-bottom:${u(4)};color:#FFE7A8">المستويات القادمة</b>
 ${later.map(x => `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
-<span class="t7" style="flex:0 0 auto;opacity:.8">المستوى ${x[0]}</span>
-<span class="t7" style="flex:1 1 auto;min-width:0;text-align:end;opacity:.85;font-variant-numeric:tabular-nums">${x[1][0]} · ${x[1][1]} · ${x[1][2]}${x[1][3] ? ' · ' + x[1][3] : ''}</span>
-<span class="t7" style="flex:0 0 auto;opacity:.6">${fmtTime(x[2] * 1000)}</span>
+<span class="t7" style="flex:0 0 auto;opacity:.85">المستوى ${x[0]}</span>
+<span class="t7" style="flex:1 1 auto;min-width:0;text-align:end;opacity:.9;font-variant-numeric:tabular-nums">${x[1][0]} · ${x[1][1]} · ${x[1][2]}${x[1][3] ? ' · ' + x[1][3] : ''}</span>
+<span class="t7" style="flex:0 0 auto;opacity:.65">${fmtTime(x[2] * 1000)}</span>
 </div>`).join('')}
-<span class="t7" style="opacity:.55;padding-top:${u(8)};text-align:center">الحبوب · الخشب · الحديد${next && next[1][3] ? ' · الذهب' : ''}</span>
 </div></div>` : ''}
 </div>`;
 }
