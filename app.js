@@ -91,7 +91,7 @@ const resOf = [st.res.food, st.res.wood, st.res.stone, st.res.gold];
 const affordMax = Math.min(...t.cost.map((c, i) => c > 0 ? Math.floor(resOf[i] / c) : 1e9));
 const n = Math.max(0, Math.min(REC_BATCH, Math.floor(affordMax / 10) * 10)) || 10;
 const cost = trainCost(sel, n);
-const ms = trainMs(sel, n);
+const ms = trainMs(sel, n, st);
 const have = troops[sel] || 0;
 const afford = canPay(st.res, cost);
 const why = q.length >= TQ_SLOTS ? 'طابور التدريب ممتلئ'
