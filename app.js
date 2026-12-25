@@ -490,7 +490,7 @@ ${heading(b ? b.n : base.name, { right: IC.build })}
 <div style="width:${u(300)};height:${u(300)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 100%;background-repeat:no-repeat"></div>
 <div style="display:flex;align-items:baseline;gap:${u(10)}">
 <span class="t6" style="opacity:.85">المستوى</span>
-<b class="t2">${lv} / ${max}</b>
+<b class="t2" dir="ltr">${lv} / ${max}</b>
 </div>
 <div class="p7" style="width:100%;height:${u(24)}"><b style="width:${Math.round((lv / max) * 100)}%"></b></div>
 </div></div>
