@@ -1117,6 +1117,19 @@ l.id = 'art3'; l.rel = 'stylesheet'; l.href = 'a3.css';
 document.head.appendChild(l);
 }
 }
+let rDataState = 0;                                   // 0 not asked, 1 loading, 2 ready
+function needResearchData(cb) {
+if (window.RAIAT_R || rDataState === 2) return cb();
+window.__rWait = window.__rWait || [];
+window.__rWait.push(cb);
+if (rDataState === 1) return;
+rDataState = 1;
+const s = document.createElement('script');
+s.src = 'data-r.js';
+s.onload = () => { rDataState = 2; (window.__rWait || []).forEach(f => f()); window.__rWait = []; };
+s.onerror = () => { rDataState = 0; toast('تعذّر تحميل شجرة البحث'); };
+document.head.appendChild(s);
+}
 function openPanel(name) {
 if (name === 'army' || name === 'alliance') needArt(name);
 if (name === 'heroes') needArt(heroSel ? 'herobig' : 'heroes');
@@ -1458,7 +1471,7 @@ if (dc) { const r = issueDecree(st, dc.dataset.decree); if (!r.ok) return toast(
 const ct = e.target.closest('[data-court]');
 if (ct) { const r = appointCourt(st, ct.dataset.court); if (!r.ok) return toast(r.why); save(st); openPanel('palace'); snd.tap(); return; }
 const ors = e.target.closest('[data-openres]');
-if (ors) { openPanel('restree'); snd.open(); return; }
+if (ors) { needResearchData(() => { openPanel('restree'); snd.open(); }); return; }
 const rpx = e.target.closest('[data-rpath]');
 if (rpx) { st.rpath = rpx.dataset.rpath; st.rsel = null; save(st); openPanel('restree'); snd.tap(); return; }
 const ri = e.target.closest('[data-ritem]');
