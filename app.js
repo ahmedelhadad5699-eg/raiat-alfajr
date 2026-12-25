@@ -481,6 +481,8 @@ const row = (ic, name, val) => `<div style="display:flex;align-items:center;gap:
 <span class="ico" style="width:${u(38)};height:${u(38)};flex:0 0 auto">${ic}</span>
 <span class="t6" style="flex:1 1 auto;min-width:0;text-align:start">${name}</span>
 <b class="t5" style="flex:0 0 auto;font-variant-numeric:tabular-nums">${val}</b></div>`;
+const card = (title, body) => `<div class="uicard" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="display:flex;flex-direction:column;padding:${u(10)} ${u(18)}">
+<b class="t6" style="text-align:center;padding-bottom:${u(4)}">${title}</b>${body}</div></div>`;
 const later = b ? b.l.filter(x => x[0] > lv + 1 && x[0] <= lv + 4) : [];
 return `
 <div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
@@ -490,28 +492,17 @@ return `
 <b class="t2" style="color:#FFE7A8;text-shadow:0 ${u(2)} ${u(4)} rgba(0,0,0,.6)">${b ? b.n : base.name}</b>
 </div>
 <button class="abs uibp" style="right:${u(30)};top:${u(34)};width:${u(92)};height:${u(97)};z-index:5" data-close></button>
-<div class="scroller abs" style="left:${u(70)};right:${u(70)};top:${u(170)};bottom:${u(40)};display:flex;flex-direction:column;gap:${u(14)}">
-<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(22)} 0"><div style="display:flex;flex-direction:column;align-items:center;gap:${u(8)}">
-<div style="width:${u(280)};height:${u(280)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 100%;background-repeat:no-repeat"></div>
+<div class="scroller abs" style="left:${u(60)};right:${u(60)};top:${u(168)};bottom:${u(212)};display:flex;flex-direction:column;gap:${u(12)}">
+<div class="uipanel" style="position:relative;width:100%;flex:1 1 auto;min-height:${u(420)}"><div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:${u(10)};padding:${u(16)} 0">
+<div style="flex:1 1 auto;width:${u(390)};min-height:${u(300)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 100%;background-repeat:no-repeat"></div>
 <div style="display:flex;align-items:baseline;gap:${u(10)}">
 <span class="t6" style="color:#E8CFA0">المستوى</span>
 <b class="t2" dir="ltr" style="color:#FFE7A8">${lv} / ${max}</b>
 </div>
-<div class="p7" style="width:80%;height:${u(24)}"><b style="width:${Math.round((lv / max) * 100)}%"></b></div>
+<div class="p7" style="width:80%;height:${u(22)}"><b style="width:${Math.round((lv / max) * 100)}%"></b></div>
 </div></div>
-${next ? `<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(18)}"><div style="display:flex;flex-direction:column">
-<b class="t6" style="text-align:center;padding-bottom:${u(6)};color:#FFE7A8">تكلفة الترقية</b>
-${row(IC.grain, 'الحبوب', cost.food)}
-${row(IC.wood, 'الخشب', cost.wood)}
-${row(IC.stone, 'الحديد', cost.stone)}
-${cost.gold ? row(IC.gold, 'الذهب', cost.gold) : ''}
-${row(IC.watch, 'الوقت', fmtTime(next[2] * 1000))}
-${why ? `<span class="t7" style="text-align:center;opacity:.8;padding-top:${u(6)}">${why}</span>` : ''}
-</div></div>` : ''}
-${why ? '' : `<button class="uigold t4" data-bdup="${plotId}" style="width:100%;height:${u(140)};flex:0 0 auto">ترقية</button>`}
-${reqs.length ? `<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(18)}"><div style="display:flex;flex-direction:column">
-<b class="t6" style="text-align:center;padding-bottom:${u(4)};color:#FFE7A8">شروط مسبقة</b>
-${reqs.map(r => {
+${next ? card('تكلفة الترقية', (cost.food > 0 ? row(IC.grain, 'الحبوب', cost.food) : '') + (cost.wood > 0 ? row(IC.wood, 'الخشب', cost.wood) : '') + (cost.stone > 0 ? row(IC.stone, 'الحديد', cost.stone) : '') + (cost.gold > 0 ? row(IC.gold, 'الذهب', cost.gold) : '') + row(IC.watch, 'الوقت', fmtTime(next[2] * 1000))) : ''}
+${reqs.length ? card('شروط مسبقة', reqs.map(r => {
 const have = r.plot ? ((st.lv && st.lv[r.plot]) || 1) : 0;
 const met = r.plot ? have >= r.lv : false;
 return `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
@@ -520,16 +511,17 @@ return `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)}
 <span class="t7" style="flex:0 0 auto;opacity:.8">المستوى ${r.lv}</span>
 <b class="t7" style="flex:0 0 auto;color:${met ? '#7BE3A2' : r.plot ? '#E06A6A' : '#9AA5AE'}">${met ? 'مكتمل' : r.plot ? 'ناقص' : 'ليس في المدينة'}</b>
 </div>`;
-}).join('')}
-</div></div>` : ''}
-${later.length ? `<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto;padding:${u(18)}"><div style="display:flex;flex-direction:column">
-<b class="t6" style="text-align:center;padding-bottom:${u(4)};color:#FFE7A8">المستويات القادمة</b>
-${later.map(x => `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
+}).join('')) : ''}
+${later.length ? card('المستويات القادمة', later.map(x => `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
 <span class="t7" style="flex:0 0 auto;opacity:.85">المستوى ${x[0]}</span>
-<span class="t7" style="flex:1 1 auto;min-width:0;text-align:end;opacity:.9;font-variant-numeric:tabular-nums">${x[1][0]} · ${x[1][1]} · ${x[1][2]}${x[1][3] ? ' · ' + x[1][3] : ''}</span>
+<span class="t7" dir="ltr" style="flex:1 1 auto;min-width:0;text-align:end;opacity:.9;font-variant-numeric:tabular-nums">${x[1].filter(v => v > 0).join(' · ')}</span>
 <span class="t7" style="flex:0 0 auto;opacity:.65">${fmtTime(x[2] * 1000)}</span>
-</div>`).join('')}
-</div></div>` : ''}
+</div>`).join('')) : ''}
+</div>
+<div class="abs" style="left:0;right:0;bottom:0;height:${u(224)};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${u(8)};padding-bottom:${u(10)};background:linear-gradient(180deg,rgba(12,10,9,0),rgba(12,10,9,.92) 45%)">
+${why ? `<b class="t7" style="color:#F0C97A;opacity:.9">${why}</b>` : ''}
+${why ? `<button class="uigold t4" style="width:${u(520)};height:${u(124)};opacity:.5" disabled>ترقية</button>`
+: `<button class="uigold t4" data-bdup="${plotId}" style="width:${u(520)};height:${u(124)}">ترقية</button>`}
 </div>`;
 }
 function hospitalScreen(st) {
@@ -1202,7 +1194,6 @@ if (bdu) {
 const r = dataUpgrade(st, bdu.dataset.bdup);
 if (!r.ok) return toast(r.why);
 save(st); paintRes(); paintCity(); openPanel('bd'); snd.build();
-toast('بدأت الترقية');
 return;
 }
 const bup = e.target.closest('[data-bup]');

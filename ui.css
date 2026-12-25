@@ -1,7 +1,8 @@
-/* interface chrome, cut from the approved designs */
+/* interface chrome, cut from the approved designs (v2) */
 .uitb{background:url(ui-tb.png) center/100% 100% no-repeat}
 .uibp{background:url(ui-bp.png) center/contain no-repeat;border:0;background-color:transparent}
-.uipanel{border:26px solid transparent;border-image:url(ui-panel.png) 56 fill stretch;background:transparent}
+.uipanel{border:calc(89 * var(--u)) solid transparent;border-image:url(ui-panel2.png) 100 fill stretch;background:transparent}
+.uicard{border:calc(16 * var(--u)) solid transparent;border-image:url(ui-card.png) 16 fill stretch;background:transparent}
 .uigold{border:16px solid transparent;border-image:url(ui-gold.png) 40 fill stretch;background:transparent;color:#FFF3D0}
 .uiblue{border:16px solid transparent;border-image:url(ui-blue.png) 30 fill stretch;background:transparent;color:#EAF3FF}
 .uirbar{background:url(ui-rbar.png) center/100% 100% no-repeat}
