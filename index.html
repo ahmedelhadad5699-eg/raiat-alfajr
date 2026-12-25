@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.json">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#211A19">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -168,19 +169,6 @@ filter:drop-shadow(0 calc(6 * var(--u)) calc(10 * var(--u)) rgba(30,18,6,.55))}
   <div id="toast"></div>
 </div>
 
-<script>
-/* install metadata is only needed when the browser wants to install the app:
-   attach the manifest after the page has painted, so a cold visit never pays for it */
-addEventListener('load', function () {
-  var arm = function () {
-    if (document.querySelector('link[rel=manifest]')) return;
-    var l = document.createElement('link');
-    l.rel = 'manifest'; l.href = 'manifest.json';
-    document.head.appendChild(l);
-  };
-  if (window.requestIdleCallback) requestIdleCallback(arm, { timeout: 3000 }); else setTimeout(arm, 1200);
-});
-</script>
 <script src="data-b.js"></script>
 <script>(function(){var d=document.documentElement,shown=false;function show(){if(shown)return;shown=true;d.classList.add("art-on")}var u=["art/img2-city600.68a593cb.webp", "art/img2-ava.18f61b9c.webp", "art/img4-qasr.c3b7a21c.webp", "art/img4-market.954e7bc7.webp", "art/img4-stables.8750a96a.webp", "art/img4-grain.cc12900b.webp", "art/img4-wood.1f40ee6d.webp", "art/img4-stone.8bb88e03.webp", "art/img4-gold.22f27ef4.webp", "art/img4-barracks.5cfeb8ef.webp", "art/img4-academy.28785500.webp", "art/img4-warehouse.745186fe.webp", "art/img4-wall.891f3543.webp", "art/img4-watchtower.6085ee6e.webp", "art/img4-alliance.ace67033.webp", "art/img6-cityground.9667d12e.webp", "art/img7-scaffold.ef73bb83.webp", "art/img7-emptyplot.275aa55e.webp", "art/img7-wallmod.8d3f4a53.webp"],left=u.length,t=setTimeout(show,15000);if(!left){show()}u.forEach(function(s){var i=new Image();i.onload=i.onerror=function(){if(--left<=0){clearTimeout(t);show()}};i.src=s})})();</script>
 <script type="module" src="app.js"></script>
