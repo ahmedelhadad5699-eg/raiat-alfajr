@@ -492,9 +492,9 @@ return `
 <b class="t2" style="color:#FFE7A8;text-shadow:0 ${u(2)} ${u(4)} rgba(0,0,0,.6)">${b ? b.n : base.name}</b>
 </div>
 <button class="abs uibp" style="right:${u(30)};top:${u(34)};width:${u(92)};height:${u(97)};z-index:5" data-close></button>
-<div class="scroller abs" style="left:${u(60)};right:${u(60)};top:${u(168)};bottom:${u(212)};display:flex;flex-direction:column;gap:${u(12)}">
-<div class="uipanel" style="position:relative;width:100%;flex:1 1 auto;min-height:${u(420)}"><div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:${u(10)};padding:${u(16)} 0">
-<div style="flex:1 1 auto;width:${u(390)};min-height:${u(300)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 100%;background-repeat:no-repeat"></div>
+<div class="scroller abs" style="left:${u(60)};right:${u(60)};top:${u(168)};bottom:${u(212)};display:flex;flex-direction:column;justify-content:center;gap:${u(12)}">
+<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto"><div style="display:flex;flex-direction:column;align-items:center;gap:${u(8)};padding:${u(6)} 0 ${u(10)}">
+<div style="width:100%;height:${u(470)};background-image:var(--art-b-${plotId});background-size:contain;background-position:50% 50%;background-repeat:no-repeat"></div>
 <div style="display:flex;align-items:baseline;gap:${u(10)}">
 <span class="t6" style="color:#E8CFA0">المستوى</span>
 <b class="t2" dir="ltr" style="color:#FFE7A8">${lv} / ${max}</b>
@@ -512,11 +512,22 @@ return `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)}
 <b class="t7" style="flex:0 0 auto;color:${met ? '#7BE3A2' : r.plot ? '#E06A6A' : '#9AA5AE'}">${met ? 'مكتمل' : r.plot ? 'ناقص' : 'ليس في المدينة'}</b>
 </div>`;
 }).join('')) : ''}
-${later.length ? card('المستويات القادمة', later.map(x => `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
-<span class="t7" style="flex:0 0 auto;opacity:.85">المستوى ${x[0]}</span>
-<span class="t7" dir="ltr" style="flex:1 1 auto;min-width:0;text-align:end;opacity:.9;font-variant-numeric:tabular-nums">${x[1].filter(v => v > 0).join(' · ')}</span>
-<span class="t7" style="flex:0 0 auto;opacity:.65">${fmtTime(x[2] * 1000)}</span>
-</div>`).join('')) : ''}
+${later.length ? card('المستويات القادمة', (() => {
+const cols = `display:grid;grid-template-columns:${u(104)} ${u(92)} ${u(92)} ${u(92)} ${u(104)};align-items:center;column-gap:${u(4)}`;
+const head = `<div style="${cols};padding:${u(2)} 0 ${u(6)}">
+<span class="t7" style="opacity:.6;text-align:center">المستوى</span>
+<span style="text-align:center"><span class="ico" style="width:${u(30)};height:${u(30)};display:inline-block">${IC.grain}</span></span>
+<span style="text-align:center"><span class="ico" style="width:${u(30)};height:${u(30)};display:inline-block">${IC.wood}</span></span>
+<span style="text-align:center"><span class="ico" style="width:${u(30)};height:${u(30)};display:inline-block">${IC.stone}</span></span>
+<span class="t7" style="opacity:.6;text-align:center">الوقت</span></div>`;
+return head + later.map(x => `<div style="${cols};padding:${u(7)} 0;border-top:${u(1)} solid rgba(232,179,74,.18)">
+<span class="t7" dir="ltr" style="text-align:center;color:#FFE7A8">${x[0]}</span>
+<span class="t7" dir="ltr" style="text-align:center;font-variant-numeric:tabular-nums">${x[1][0]}</span>
+<span class="t7" dir="ltr" style="text-align:center;font-variant-numeric:tabular-nums">${x[1][1]}</span>
+<span class="t7" dir="ltr" style="text-align:center;font-variant-numeric:tabular-nums">${x[1][2]}</span>
+<span class="t7" dir="ltr" style="text-align:center;opacity:.85;font-variant-numeric:tabular-nums">${fmtTime(x[2] * 1000)}</span>
+</div>`).join('');
+})()) : ''}
 </div>
 <div class="abs" style="left:0;right:0;bottom:0;height:${u(224)};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${u(8)};padding-bottom:${u(10)};background:linear-gradient(180deg,rgba(12,10,9,0),rgba(12,10,9,.92) 45%)">
 ${why ? `<b class="t7" style="color:#F0C97A;opacity:.9">${why}</b>` : ''}
