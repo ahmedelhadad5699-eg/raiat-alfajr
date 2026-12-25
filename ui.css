@@ -1,0 +1,9 @@
+/* interface chrome, cut from the approved designs */
+.uitb{background:url(ui-tb.png) center/100% 100% no-repeat}
+.uibp{background:url(ui-bp.png) center/contain no-repeat;border:0;background-color:transparent}
+.uipanel{border:26px solid transparent;border-image:url(ui-panel.png) 56 fill stretch;background:transparent}
+.uigold{border:16px solid transparent;border-image:url(ui-gold.png) 40 fill stretch;background:transparent;color:#FFF3D0}
+.uiblue{border:16px solid transparent;border-image:url(ui-blue.png) 30 fill stretch;background:transparent;color:#EAF3FF}
+.uirbar{background:url(ui-rbar.png) center/100% 100% no-repeat}
+.uibl{background:url(ui-bl.png) center/contain no-repeat;pointer-events:none}
+.uibr{background:url(ui-br.png) center/contain no-repeat;pointer-events:none}
