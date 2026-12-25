@@ -248,18 +248,67 @@ function refund(res, cost) {
 }
 
 // resource per minute at the current levels
+/* ---------- the palace: taxes, decrees, the court ----------
+   Three levers the player sets, all with a real cost somewhere else.
+   Taxes move gold up and food down. A decree buys a timed boost for gold.
+   The court seats heroes the palace level has earned, and each seat pays. */
+const TAX_MIN = 0, TAX_MAX = 30, TAX_STEP = 5;
+const taxRate = s => { const v = Number(s.tax); return Number.isFinite(v) ? Math.min(TAX_MAX, Math.max(TAX_MIN, v)) : 10; };
+const taxGoldMult = s => 0.5 + taxRate(s) / 20;          // 10% -> 1.0x, 30% -> 2.0x, 0% -> 0.5x
+const taxFoodMult = s => 1 - taxRate(s) / 100;            // 10% -> 0.9x, 30% -> 0.7x
+function setTax(s, v) {
+  const n = Math.round(Number(v) / TAX_STEP) * TAX_STEP;
+  if (!Number.isFinite(n) || n < TAX_MIN || n > TAX_MAX) return { ok: false, why: 'نسبة غير صالحة' };
+  s.tax = n;
+  return { ok: true, tax: n };
+}
+
+const DECREES = {
+  harvest: { name: 'مرسوم الحصاد',  gold: 3000, mins: 120, what: 'إنتاج الحبوب +25%' },
+  works:   { name: 'مرسوم البناء',  gold: 2500, mins: 120, what: 'زمن البناء −25%' },
+  levy:    { name: 'مرسوم التجنيد', gold: 2000, mins: 120, what: 'زمن التدريب −25%' },
+};
+const decreeOf = s => (s.decree && s.decree.end > Date.now() ? s.decree : null);
+function decreeLeft(s) { const d = decreeOf(s); return d ? d.end - Date.now() : 0; }
+function issueDecree(s, id) {
+  const d = DECREES[id];
+  if (!d) return { ok: false, why: 'مرسوم غير معروف' };
+  if (decreeOf(s)) return { ok: false, why: 'مرسوم سارٍ بالفعل' };
+  if ((s.res.gold || 0) < d.gold) return { ok: false, why: 'الذهب لا يكفي' };
+  s.res.gold -= d.gold;
+  s.decree = { id, end: Date.now() + d.mins * 60000 };
+  return { ok: true, decree: s.decree };
+}
+const decreeBuildMult = s => (decreeOf(s) && decreeOf(s).id === 'works' ? 0.75 : 1);
+const decreeTrainMult = s => (decreeOf(s) && decreeOf(s).id === 'levy' ? 0.75 : 1);
+const decreeFoodMult = s => (decreeOf(s) && decreeOf(s).id === 'harvest' ? 1.25 : 1);
+
+const courtSeats = s => Math.min(5, 1 + Math.floor(((s.lv && s.lv.qasr) || 1) / 7));
+const courtOf = s => (Array.isArray(s.court) ? s.court : (s.court = []));
+const courtGoldBonus = s => courtOf(s).length * 0.03;     // each seat pays 3% gold
+function appointCourt(s, heroId) {
+  const c = courtOf(s);
+  if (c.includes(heroId)) { c.splice(c.indexOf(heroId), 1); return { ok: true, on: false }; }
+  if (c.length >= courtSeats(s)) return { ok: false, why: 'البلاط ممتلئ — ارفع مستوى القصر' };
+  if (!heroOf(heroId)) return { ok: false, why: 'بطل غير معروف' };
+  c.push(heroId);
+  return { ok: true, on: true };
+}
+
 function rates(s) {
   const out = { food: 0, wood: 0, stone: 0, gold: 0 };
   for (const k in RATE) {
     if (k === 'trade') continue;
     out[k] += RATE[k].per * (s.lv[RATE[k].from] || 0) * ecoMult(s, k);
   }
-  // the market trades: its whole yield lands on gold
-  out.gold += RATE.trade.per * (s.lv.market || 0) * ecoMult(s, 'gold');
+  // the market trades: its whole yield lands on gold, and the tax rate moves it
+  out.gold += RATE.trade.per * (s.lv.market || 0) * ecoMult(s, 'gold') * taxGoldMult(s);
   // every city you hold pays its tax once it is installed
-  out.gold += cityTax(s);
+  out.gold += cityTax(s) * taxGoldMult(s);
   // the treasury inside the palace pays out every day
   out.gold += 8 * (roomLv(s, 'room_treasury') - 1);
+  out.gold *= 1 + courtGoldBonus(s);
+  out.food *= taxFoodMult(s) * decreeFoodMult(s);
   return out;
 }
 
@@ -398,7 +447,7 @@ const TRAIN_SEC = { foot: 14, archer: 16, horse: 22, chariot: 34 };
 const trainQ = s => (Array.isArray(s.tq) ? s.tq : (s.tq = []));
 const tqRoom = s => Math.max(0, TQ_SLOTS - trainQ(s).length);
 const trainCost = (line, n) => { const t = TROOP[line]; return t ? t.cost.map(c => c * n) : [0, 0, 0, 0]; };
-const trainMs = (line, n) => (TRAIN_SEC[line] || 18) * n * 1000;
+const trainMs = (line, n, s) => Math.round((TRAIN_SEC[line] || 18) * n * 1000 * (s ? decreeTrainMult(s) : 1));
 const tqLeft = j => Math.max(0, j.end - Date.now());
 function enqueueTrain(s, line, n) {
   const t = TROOP[line]; if (!t) return { ok: false, why: 'نوع غير معروف' };
@@ -1382,6 +1431,20 @@ __reg['sim'].palaceInfo=palaceInfo;
 __reg['sim'].findPlace=findPlace;
 __reg['sim'].castleOf=castleOf;
 __reg['sim'].allianceOf=allianceOf;
+__reg['sim'].TAX_MIN=TAX_MIN;
+__reg['sim'].TAX_MAX=TAX_MAX;
+__reg['sim'].TAX_STEP=TAX_STEP;
+__reg['sim'].taxRate=taxRate;
+__reg['sim'].taxGoldMult=taxGoldMult;
+__reg['sim'].taxFoodMult=taxFoodMult;
+__reg['sim'].DECREES=DECREES;
+__reg['sim'].decreeOf=decreeOf;
+__reg['sim'].decreeBuildMult=decreeBuildMult;
+__reg['sim'].decreeTrainMult=decreeTrainMult;
+__reg['sim'].decreeFoodMult=decreeFoodMult;
+__reg['sim'].courtSeats=courtSeats;
+__reg['sim'].courtOf=courtOf;
+__reg['sim'].courtGoldBonus=courtGoldBonus;
 __reg['sim'].TROOP=TROOP;
 __reg['sim'].LINES=LINES;
 __reg['sim'].SPECIAL=SPECIAL;
@@ -1467,6 +1530,10 @@ __reg['sim'].timeOf=timeOf;
 __reg['sim'].canPay=canPay;
 __reg['sim'].pay=pay;
 __reg['sim'].refund=refund;
+__reg['sim'].setTax=setTax;
+__reg['sim'].decreeLeft=decreeLeft;
+__reg['sim'].issueDecree=issueDecree;
+__reg['sim'].appointCourt=appointCourt;
 __reg['sim'].rates=rates;
 __reg['sim'].gateOf=gateOf;
 __reg['sim'].power=power;
