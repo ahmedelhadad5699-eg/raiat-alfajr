@@ -4,7 +4,7 @@ const __reg = window.__reg;
 __reg['screens']={};
 (()=>{const exports=__reg['screens'];
 const {u, R, RB, IC, heading, navBar} = __reg['ui'];
-const {TROOP, totalTroops, armyCap, trainQ, tqRoom, enqueueTrain, trainCost, trainMs, tqLeft, TQ_SLOTS, LINES, RR, dataResById, dataResMax, dataResNext, dataResReqs, dataResMet, dataResPaths, resDataLevel, resDataStart, resDataLeft, resDataBusy, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, HEROES, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, dataBuilding, dataNext, dataReqs, dataMax, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, hospitalLv, hospitalCap, woundedOf, healJob, healLeft, healCost, HEAL_GRAIN, HEAL_GOLD, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
+const {TROOP, totalTroops, armyCap, taxRate, setTax, taxGoldMult, taxFoodMult, TAX_MIN, TAX_MAX, TAX_STEP, DECREES, decreeOf, decreeLeft, issueDecree, courtSeats, courtOf, appointCourt, courtGoldBonus, rates, HEROES, trainQ, tqRoom, enqueueTrain, trainCost, trainMs, tqLeft, TQ_SLOTS, LINES, RR, dataResById, dataResMax, dataResNext, dataResReqs, dataResMet, dataResPaths, resDataLevel, resDataStart, resDataLeft, resDataBusy, RESEARCH, RES_ORDER, resLevel, resBusy, canResearch, resCost, resTime, ROWS, ROW_ORDER, FORMS, formOf, formFactor, rowAtk, rowShare, rallyOf, rallyIn, power, fmt, allianceOf, FOUND_COST, HOUSE_NAMES, wallBonus, protectionLeft, heldCities, attackLog, fmtTime, questState, QTYPES, TIERS, heroOf, tierOf, heroesWithArt, activeHeroes, BUILD, costOf, timeOf, canPay, RATE, gateOf, dataBuilding, dataNext, dataReqs, dataMax, heroGear, medalsEarned, SLOTS, GEAR, gearOwned, equipOf, eventWindow, eventOf, eventTier, hospitalLv, hospitalCap, woundedOf, healJob, healLeft, healCost, HEAL_GRAIN, HEAL_GOLD, EVENT_TIERS, EVENT_NAME, STORE, boostLeft} = __reg['sim'];
 const A = (n, c) => `<svg viewBox="0 0 96 96"><defs><linearGradient id="a${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE18A"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="#795321"/></linearGradient></defs>`;
 const TIER = {
 horse: A('t1', '#D5A64B') + `<path d="M30 76c0-18 6-30 18-36l6-14 10 6-2 10 8 8-6 10H44c-4 4-6 10-6 16z" fill="url(#at1)" stroke="#5A3D18" stroke-width="4"/></svg>`,
@@ -236,6 +236,79 @@ ${job ? `<div class="uicard" style="width:100%;flex:0 0 auto"><div class="in" st
 <span class="t7" style="flex:1 1 auto;text-align:start">${(dataResById(job.id) || {}).n} — المستوى ${job.level}</span>
 <b class="t5" dir="ltr" style="color:#FFE7A8">${fmtTime(resDataLeft(st))}</b>
 </div></div>` : ''}
+</div>`;
+}
+function palaceScreen(st, tab) {
+const t = tab || st.ptab || 'tax';
+const lv = (st.lv && st.lv.qasr) || 1;
+const b = dataBuilding('qasr');
+const max = b ? b.m : 35;
+const r = rates(st);
+const d = decreeOf(st);
+const seats = courtSeats(st), court = courtOf(st);
+const tabBtn = (id, label) => `<button data-ptab="${id}" class="t6" style="flex:1 1 0;height:${u(92)};border-radius:${u(10)};border:${u(2)} solid ${t === id ? '#E8B34A' : 'rgba(232,179,74,.3)'};background:${t === id ? 'rgba(232,179,74,.16)' : 'rgba(20,17,14,.6)'};color:${t === id ? '#FFE7A8' : '#CDB894'}">${label}</button>`;
+const kv = (k, v, c) => `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(6)} 0;border-top:${u(1)} solid rgba(232,179,74,.15)">
+<span class="t7" style="flex:1 1 auto;text-align:start;opacity:.85">${k}</span>
+<b class="t6" dir="ltr" style="color:${c || '#FFE7A8'}">${v}</b></div>`;
+const taxBody = `
+<div style="display:flex;align-items:center;justify-content:center;gap:${u(18)};padding:${u(8)} 0">
+<button data-tax="-1" class="t3" style="width:${u(96)};height:${u(96)};border-radius:${u(12)};border:${u(2)} solid rgba(232,179,74,.5);background:rgba(20,17,14,.7);color:#FFE7A8">−</button>
+<div style="text-align:center"><b class="t9" dir="ltr" style="color:#FFE7A8">${taxRate(st)}%</b><div class="t7" style="opacity:.7">نسبة الضريبة</div></div>
+<button data-tax="1" class="t3" style="width:${u(96)};height:${u(96)};border-radius:${u(12)};border:${u(2)} solid rgba(232,179,74,.5);background:rgba(20,17,14,.7);color:#FFE7A8">+</button>
+</div>
+${kv('الذهب ×', taxGoldMult(st).toFixed(2))}
+${kv('الحبوب ×', taxFoodMult(st).toFixed(2), taxFoodMult(st) < 1 ? '#E0A96A' : '#7BE3A2')}
+${kv('ذهب في الدقيقة', Math.round(r.gold))}
+${kv('حبوب في الدقيقة', Math.round(r.food))}
+<div class="t7" style="opacity:.7;text-align:start;padding-top:${u(6)}">الضريبة ترفع الذهب وتأكل من الحبوب. صفر يترك الحبوب كاملة ويخفض الذهب للنصف.</div>`;
+const decBody = `
+${d ? `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0">
+<b class="t6" style="flex:1 1 auto;text-align:start;color:#7BE3A2">${DECREES[d.id].name} سارٍ</b>
+<b class="t6" dir="ltr">${fmtTime(decreeLeft(st))}</b></div>` : ''}
+${Object.entries(DECREES).map(([id, x]) => {
+const on = d && d.id === id;
+const can = !d && st.res.gold >= x.gold;
+const why = on ? 'سارٍ' : d ? 'مرسوم آخر سارٍ' : st.res.gold < x.gold ? 'الذهب لا يكفي' : '';
+return `<div style="display:flex;align-items:center;gap:${u(10)};padding:${u(8)} 0;border-top:${u(1)} solid rgba(232,179,74,.15)">
+<div style="flex:1 1 auto;min-width:0;text-align:start">
+<b class="t6" style="display:block">${x.name}</b>
+<span class="t7" style="opacity:.75">${x.what} · ${x.mins / 60} ساعة</span>
+</div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:${u(2)}">
+<span class="t7" dir="ltr" style="color:#FFE7A8">${fmt(x.gold)}</span>
+<button data-decree="${id}" class="t7" ${can ? '' : 'disabled'} style="padding:${u(6)} ${u(12)};border-radius:${u(8)};border:${u(1)} solid rgba(232,179,74,${can ? '.7' : '.2'});background:${can ? 'rgba(232,179,74,.18)' : 'transparent'};color:${can ? '#FFE7A8' : '#8b8b8b'}">${why || 'أصدر'}</button>
+</div>
+</div>`;
+}).join('')}`;
+const courtBody = `
+${kv('المقاعد', court.length + ' / ' + seats)}
+${kv('ذهب إضافي', Math.round(courtGoldBonus(st) * 100) + '%')}
+<div style="display:flex;flex-direction:column;gap:${u(4)};padding-top:${u(6)}">
+${HEROES.filter(h => h.art).map(h => {
+const on = court.includes(h.id);
+const full = !on && court.length >= seats;
+return `<button data-court="${h.id}" style="display:flex;align-items:center;gap:${u(8)};padding:${u(7)} ${u(8)};border-radius:${u(8)};border:${u(1)} solid ${on ? '#E8B34A' : 'rgba(232,179,74,.18)'};background:${on ? 'rgba(232,179,74,.12)' : 'transparent'};opacity:${full ? '.45' : '1'}">
+<span class="t7" style="flex:1 1 auto;text-align:start">${h.name}</span>
+<span class="t7" style="opacity:.7">${h.cls}</span>
+<b class="t7" style="color:${on ? '#7BE3A2' : '#CDB894'};width:${u(80)};text-align:end">${on ? 'في البلاط' : full ? 'ممتلئ' : 'تعيين'}</b>
+</button>`;
+}).join('')}
+</div>`;
+return `
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#1a2330 0%,#20232a 40%,#151211 100%)"></div>
+<div class="abs uitb" style="left:${u(24)};right:${u(24)};top:${u(24)};height:${u(120)};display:flex;align-items:center;justify-content:center">
+<b class="t2" style="color:#FFE7A8">القصر الملكي</b></div>
+<button class="abs uibp" style="right:${u(30)};top:${u(34)};width:${u(92)};height:${u(97)};z-index:5" data-close></button>
+<div class="scroller abs" style="left:${u(52)};right:${u(52)};top:${u(164)};bottom:${u(20)};display:flex;flex-direction:column;gap:${u(10)}">
+<div class="uicard" style="width:100%;flex:0 0 auto"><div class="in" style="display:flex;align-items:center;gap:${u(12)};padding:${u(10)} ${u(16)}">
+<span class="t7" style="opacity:.8">المستوى</span>
+<b class="t3" dir="ltr" style="color:#FFE7A8">${lv} / ${max}</b>
+<div class="p7" style="flex:1 1 auto;height:${u(18)}"><b style="width:${Math.round(lv / max * 100)}%"></b></div>
+</div></div>
+<div style="display:flex;gap:${u(8)};flex:0 0 auto">${tabBtn('tax', 'الضرائب')}${tabBtn('decree', 'المراسيم')}${tabBtn('court', 'البلاط')}</div>
+<div class="uipanel" style="position:relative;width:100%;flex:0 0 auto"><div style="display:flex;flex-direction:column;padding:${u(10)} ${u(14)}">
+${t === 'tax' ? taxBody : t === 'decree' ? decBody : courtBody}
+</div></div>
 </div>`;
 }
 function formScreen(st = null) {
@@ -699,6 +772,7 @@ ${why ? `<button class="uigold t4" style="width:${u(400)};height:${u(124)};opaci
 : `<button class="uigold t4" data-bdup="${plotId}" style="width:${u(400)};height:${u(124)}">ترقية</button>`}
 ${(plotId === 'barracks' || plotId === 'stables') ? `<button class="uiblue t5" data-openrec style="width:${u(230)};height:${u(124)}">التجنيد</button>` : ''}
 ${plotId === 'academy' ? `<button class="uiblue t5" data-openres style="width:${u(230)};height:${u(124)}">البحث</button>` : ''}
+${plotId === 'qasr' ? `<button class="uiblue t5" data-openpalace style="width:${u(230)};height:${u(124)}">البلاط</button>` : ''}
 </div>
 </div>`;
 }
@@ -905,6 +979,7 @@ __reg['screens'].CITY_BUILDINGS=CITY_BUILDINGS;
 __reg['screens'].armyScreen=armyScreen;
 __reg['screens'].recruitScreen=recruitScreen;
 __reg['screens'].researchTreeScreen=researchTreeScreen;
+__reg['screens'].palaceScreen=palaceScreen;
 __reg['screens'].formScreen=formScreen;
 __reg['screens'].defenceScreen=defenceScreen;
 __reg['screens'].questsScreen=questsScreen;
@@ -923,8 +998,8 @@ __reg['screens'].soundScreen=soundScreen;
 __reg['app']={};
 (()=>{const exports=__reg['app'];
 const {cityScreen, mapScreen, worldSheet, tpBar, marchSheet, mailScreen, resSheet, u, R} = __reg['ui'];
-const {load, save, newState, tick, enqueueTrain, resDataStart, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, startHeal, dataUpgrade, resolveHeal, woundedOf, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
-const {armyScreen, allianceScreen, researchScreen, recruitScreen, researchTreeScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, buildDetailScreen, hospitalScreen, Sound} = __reg['screens'];
+const {load, save, newState, tick, enqueueTrain, resDataStart, setTax, taxRate, TAX_STEP, issueDecree, appointCourt, enqueue, costOf, timeOf, canPay, rates, power, fmtTime, BUILD, RATE, findPlace, canOccupy, canTakeCapital, palaceState, palaceContest, canTeleport, teleportTo, buyTeleport, cards, palaceInfo, worldOf, castleOf, marches, own, RESEARCH, resLevel, canResearch, startResearch, TROOP, train, startMarch, resolveMarches, mail, unread, readMail, garrison, totalTroops, marchSeconds, marchDist, setForm, setRow, formOf, startRally, resolveRallies, rallyOf, rallyIn, foundAlliance, resolveTerritory, holdLeft, cityTax, claimQuest, startHeal, dataUpgrade, resolveHeal, woundedOf, toggleHero, heroAtkBonus, heroOf, gearOwned, heroGear, GEAR, SLOTS, equipItem, unequip, claimSeason, joinEvent, claimEvent, buyStore} = __reg['sim'];
+const {armyScreen, allianceScreen, researchScreen, recruitScreen, researchTreeScreen, palaceScreen, formScreen, defenceScreen, questsScreen, heroesScreen, castleScreen, eventsScreen, storeScreen, soundScreen, buildScreen, buildDetailScreen, hospitalScreen, Sound} = __reg['screens'];
 const {WorldMap} = __reg['world'];
 const $ = s => document.querySelector(s);
 let tpMode = false, tpAt = { x: 50, y: 50 }, justClaimed = null, heroSel = null, heroTier = 0;
@@ -1052,7 +1127,7 @@ host.classList.add('on');
 snd.open();
 }
 function panelHTML(name) {
-return name === 'restree' ? researchTreeScreen(st) : name === 'recruit' ? recruitScreen(st) : name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'hospital' ? hospitalScreen(st) : name === 'bd' ? buildDetailScreen(st, bdPlot) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
+return name === 'palace' ? palaceScreen(st, st.ptab) : name === 'restree' ? researchTreeScreen(st) : name === 'recruit' ? recruitScreen(st) : name === 'army' ? armyScreen(champ, st) : name === 'form' ? formScreen(st) : name === 'defence' ? defenceScreen(st) : name === 'quests' ? questsScreen(st, justClaimed) : name === 'heroes' ? heroesScreen(st, heroSel, heroTier) : name === 'castle' ? castleScreen(st) : name === 'events' ? eventsScreen(st) : name === 'store' ? storeScreen(st) : name === 'sound' ? soundScreen(snd) : name === 'build' ? buildScreen(st) : name === 'hospital' ? hospitalScreen(st) : name === 'bd' ? buildDetailScreen(st, bdPlot) : name === 'alliance' ? allianceScreen(st) : name === 'mail' ? mailScreen(st) : researchScreen(st);
 }
 let panelName = null;
 function closePanel() { panelName = null; $('#panel').classList.remove('on'); $('#panel').innerHTML = ''; }
@@ -1372,6 +1447,16 @@ save(st); paintRes(); openPanel('hospital'); snd.build();
 toast('بدأ علاج ' + r.n + ' مقاتل');
 return;
 }
+const op = e.target.closest('[data-openpalace]');
+if (op) { openPanel('palace'); snd.open(); return; }
+const pt = e.target.closest('[data-ptab]');
+if (pt) { st.ptab = pt.dataset.ptab; save(st); openPanel('palace'); snd.tap(); return; }
+const tx = e.target.closest('[data-tax]');
+if (tx) { const r = setTax(st, taxRate(st) + Number(tx.dataset.tax) * TAX_STEP); if (!r.ok) return toast(r.why); save(st); paintRes(); openPanel('palace'); snd.tap(); return; }
+const dc = e.target.closest('[data-decree]');
+if (dc) { const r = issueDecree(st, dc.dataset.decree); if (!r.ok) return toast(r.why); save(st); paintRes(); openPanel('palace'); snd.build(); return; }
+const ct = e.target.closest('[data-court]');
+if (ct) { const r = appointCourt(st, ct.dataset.court); if (!r.ok) return toast(r.why); save(st); openPanel('palace'); snd.tap(); return; }
 const ors = e.target.closest('[data-openres]');
 if (ors) { openPanel('restree'); snd.open(); return; }
 const rpx = e.target.closest('[data-rpath]');
@@ -1503,6 +1588,7 @@ else { toast('اكتمل: ' + (BUILD[j.id] ? BUILD[j.id].name : j.id)); snd.done
 else paintRes();
 if (panelName === 'recruit') { const h = $('#panel'); if (h) h.innerHTML = panelHTML('recruit'); }
 if (panelName === 'restree') { const h = $('#panel'); if (h) h.innerHTML = panelHTML('restree'); }
+if (panelName === 'palace') { const h = $('#panel'); if (h) h.innerHTML = panelHTML('palace'); }
 if (fought.length) {
 save(st); paintBadge(); paintRes();
 const vic = fought.find(f => f.type === 'victory'), def = fought.find(f => f.type === 'defeat');
