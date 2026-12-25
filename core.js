@@ -1336,17 +1336,25 @@ function claimSeason(s) {
    nothing is invented at runtime. Points come from what the kingdom actually
    produces while the event is live, and the tiers are thresholds, not a fake
    leaderboard. */
-const EVENT_MS = 2 * 864e5;
-const EVENT_GAP = 5 * 864e5;
+const EVENT_MS = 1 * 864e5;
+const EVENT_GAP = 1 * 864e5;
 const EVENT_NAME = 'سباق الجمع';
 const EVENT_TIERS = [
   { id: 'bronze', name: 'برونزي', at: 1500, reward: [600, 400, 200, 40] },
   { id: 'silver', name: 'فضي',    at: 4000, reward: [1200, 900, 500, 120] },
   { id: 'gold',   name: 'ذهبي',   at: 8000, reward: [2400, 1800, 900, 300] },
 ];
+const EVENT_VER = 2;
 function eventWindow(s) {
   const k = kstate(s), now = Date.now();
-  const anchor = k.eventAnchor || (k.eventAnchor = Date.UTC(2026, 11, 23, 0, 0, 0));
+  if (k.eventVer !== EVENT_VER || !k.eventAnchor) {
+    // the shorter cycle starts with a window that is open now: today's local midnight
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    k.eventAnchor = d.getTime();
+    k.eventVer = EVENT_VER;
+    k.event = null;                       // points from the old cycle do not carry
+  }
+  const anchor = k.eventAnchor;
   const cycle = EVENT_MS + EVENT_GAP;
   const cyc = Math.floor((now - anchor) / cycle);
   const start = anchor + cyc * cycle;      // stable inside a cycle, so the event keeps its points
@@ -1509,6 +1517,7 @@ __reg['sim'].EVENT_MS=EVENT_MS;
 __reg['sim'].EVENT_GAP=EVENT_GAP;
 __reg['sim'].EVENT_NAME=EVENT_NAME;
 __reg['sim'].EVENT_TIERS=EVENT_TIERS;
+__reg['sim'].EVENT_VER=EVENT_VER;
 __reg['sim'].BOOST_MS=BOOST_MS;
 __reg['sim'].STORE=STORE;
 __reg['sim'].kstate=kstate;
