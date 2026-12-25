@@ -538,7 +538,7 @@ ${got ? `<span class="t7" style="opacity:.55">استلمت</span>`
 }).join('')}` : ''}
 </div></div>
 <div class="p1" style="position:relative;width:100%;flex:0 0 auto"><div class="in" style="padding:${u(20)}">
-<span class="t7" style="opacity:.75">الفعالية تدور كل أسبوع: يومان للسباق وخمسة راحة. النقاط من إنتاج مملكتك وقت الفعالية فقط.</span>
+<span class="t7" style="opacity:.75">الفعالية تدور كل يومين: يوم للسباق ويوم راحة. النقاط من إنتاج مملكتك وقت الفعالية فقط.</span>
 </div></div>
 </div>`;
 }
